@@ -119,6 +119,18 @@ const Header = () => {
 						/>
 
 						<Nav className="ml-auto">
+							<LinkContainer to="/posts">
+								<Nav.Link>
+									<i className="fas fa-recycle"></i> Bài đăng
+								</Nav.Link>
+							</LinkContainer>
+							{userInfo && (
+								<LinkContainer to="/create-post">
+									<Nav.Link>
+										<i className="fas fa-plus-circle"></i> Đăng bài
+									</Nav.Link>
+								</LinkContainer>
+							)}
 							{/* <LinkContainer to="/cart"> */}
 							<Nav.Link onClick={() => handleDonate()}>
 								<i className="fas fa-donate"></i> Donate

@@ -13,6 +13,7 @@ import * as orderService from '../services/orderService.js';
 import * as reviewService from '../services/reviewService.js';
 import * as dashboardService from '../services/dashboardService.js';
 import * as reuseStatsService from '../services/reuseStatsService.js';
+import * as postService from '../services/postService.js';
 
 const idOf = (ref) => {
   if (!ref) return null;
@@ -93,6 +94,16 @@ const resolvers = {
       return reuseStatsService.adminStats();
     },
     sustainabilityStats: () => reuseStatsService.sustainabilityStats(),
+
+    // ReUseHub posts + exchange requests
+    browsePosts: (_parent, args) => postService.browsePosts(args),
+    adminPosts: (_parent, args, context) => {
+      requireAdmin(context);
+      return postService.adminPosts(args);
+    },
+    postById: (_parent, { id }, context) => postService.postById(id, context.user),
+    exchangeRequests: (_parent, args, context) =>
+      postService.listExchangeRequests(args, requireAuth(context)),
   },
 
   Mutation: {
@@ -108,6 +119,25 @@ const resolvers = {
       requireAdmin(context);
       return userService.deleteUserByAdmin(id);
     },
+
+    createPost: (_parent, { input }, context) =>
+      postService.createPost(input, requireAuth(context)),
+    updatePost: (_parent, { id, input }, context) =>
+      postService.updatePost(id, input, requireAuth(context)),
+    deletePost: (_parent, { id }, context) =>
+      postService.deletePost(id, requireAuth(context)),
+    moderatePost: (_parent, { id, action }, context) => {
+      requireAdmin(context);
+      return postService.moderatePost(id, action);
+    },
+    clearPostReports: (_parent, { id }, context) => {
+      requireAdmin(context);
+      return postService.clearPostReports(id);
+    },
+    createExchangeRequest: (_parent, args, context) =>
+      postService.createExchangeRequest(args, requireAuth(context)),
+    respondExchangeRequest: (_parent, { id, action }, context) =>
+      postService.respondExchangeRequest(id, action, requireAuth(context)),
 
     createProduct: (_parent, { input }, context) =>
       productService.createProduct(requireAuth(context), input),
