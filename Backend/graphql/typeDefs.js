@@ -1,0 +1,295 @@
+// Apollo Server 4 type definitions for the booted (Lost&Found-style) app.
+// Field names are the NEW canonical names for the Apollo frontend rewrite:
+//   queries:   products, product, searchProducts, productsByCategory,
+//              categories, subCategories, brands, me, users, userById,
+//              myApplications, applications, applicationById,
+//              myCart, myOrders, orderById, orders, productReviews,
+//              dashboardStats
+//   mutations: register, login, updateProfile, updateUser, deleteUser,
+//              createProduct, updateProduct, deleteProduct,
+//              createCategory, updateCategory, deleteCategory,
+//              createSubCategory, updateSubCategory, deleteSubCategory,
+//              createApplication, updateApplicationReturned,
+//              addToCart, updateCartItem, removeFromCart, clearCart,
+//              createOrder, updateOrderStatus, createReview, updateReview
+// (Old express-graphql root fields getProducts/authUser/... are gone.)
+
+const typeDefs = `#graphql
+  type User {
+    _id: ID!
+    name: String!
+    phoneNo: String
+    email: String!
+    isAdmin: Boolean!
+    createdAt: String
+    updatedAt: String
+  }
+
+  type AuthPayload {
+    _id: ID!
+    name: String!
+    phoneNo: String
+    email: String!
+    isAdmin: Boolean!
+    token: String!
+  }
+
+  type Category {
+    _id: ID!
+    name: String!
+    createdAt: String
+    updatedAt: String
+  }
+
+  type SubCategory {
+    _id: ID!
+    name: String!
+    category: Category
+    createdAt: String
+    updatedAt: String
+  }
+
+  type Brand {
+    _id: ID!
+    name: String!
+    createdAt: String
+    updatedAt: String
+  }
+
+  type Question {
+    _id: ID
+    question: String
+    ans: String
+    type: String
+  }
+
+  type Location {
+    type: String
+    coordinates: [Float!]
+  }
+
+  type Product {
+    _id: ID!
+    name: String!
+    image: String
+    description: String
+    user: User
+    brand: Brand
+    category: Category
+    subcategory: SubCategory
+    questions: [Question!]!
+    location: Location
+    rating: Float
+    numReviews: Int
+    createdAt: String
+    updatedAt: String
+  }
+
+  type ProductsPage {
+    items: [Product!]!
+    total: Int!
+    page: Int!
+    pages: Int!
+  }
+
+  type Application {
+    _id: ID!
+    user: User
+    product: Product
+    isReturned: Boolean!
+    returnedAt: String
+    questions: [Question!]!
+    createdAt: String
+    updatedAt: String
+  }
+
+  type CartItem {
+    product: Product
+    qty: Int!
+  }
+
+  type Cart {
+    _id: ID
+    user: User
+    items: [CartItem!]!
+    createdAt: String
+    updatedAt: String
+  }
+
+  enum OrderStatus {
+    PENDING
+    CONFIRMED
+    COMPLETED
+    CANCELLED
+  }
+
+  type OrderItem {
+    product: Product
+    qty: Int!
+    name: String
+    image: String
+  }
+
+  type Order {
+    _id: ID!
+    user: User
+    items: [OrderItem!]!
+    status: OrderStatus!
+    createdAt: String
+    updatedAt: String
+  }
+
+  type Review {
+    _id: ID!
+    product: Product
+    user: User
+    rating: Float!
+    comment: String
+    createdAt: String
+    updatedAt: String
+  }
+
+  type DashboardStats {
+    users: Int!
+    products: Int!
+    categories: Int!
+    subCategories: Int!
+    applications: Int!
+    orders: Int!
+    reviews: Int!
+    pendingOrders: Int!
+  }
+
+  type Response {
+    msg: String!
+  }
+
+  input QuestionInput {
+    question: String!
+    ans: String
+    type: String!
+  }
+
+  input LocationInput {
+    type: String
+    coordinates: [Float!]
+  }
+
+  input ProductInput {
+    name: String!
+    image: String!
+    description: String!
+    brand: String
+    brandId: ID
+    categoryId: ID
+    subCategoryId: ID
+    questions: [QuestionInput!]
+    location: LocationInput
+  }
+
+  input UpdateProductInput {
+    name: String
+    image: String
+    description: String
+    brand: String
+    brandId: ID
+    categoryId: ID
+    subCategoryId: ID
+    questions: [QuestionInput!]
+    location: LocationInput
+  }
+
+  input UpdateProfileInput {
+    name: String
+    email: String
+    phoneNo: String
+    password: String
+  }
+
+  input UpdateUserInput {
+    name: String
+    email: String
+    phoneNo: String
+    password: String
+    isAdmin: Boolean
+  }
+
+  type Query {
+    products(
+      page: Int
+      limit: Int
+      categoryId: ID
+      subCategoryId: ID
+    ): ProductsPage!
+    product(id: ID!): Product
+    searchProducts(term: String!, page: Int, limit: Int): ProductsPage!
+    productsByCategory(
+      categoryId: ID!
+      page: Int
+      limit: Int
+    ): ProductsPage!
+    categories: [Category!]!
+    subCategories(categoryId: ID): [SubCategory!]!
+    brands: [Brand!]!
+    me: User
+    users: [User!]!
+    userById(id: ID!): User
+    myApplications: [Application!]!
+    applications: [Application!]!
+    applicationById(id: ID!): Application
+    myCart: Cart
+    myOrders: [Order!]!
+    orderById(id: ID!): Order
+    orders: [Order!]!
+    productReviews(productId: ID!): [Review!]!
+    dashboardStats: DashboardStats!
+  }
+
+  type Mutation {
+    register(
+      name: String!
+      email: String!
+      password: String!
+      phoneNo: String!
+    ): AuthPayload!
+    login(email: String!, password: String!): AuthPayload!
+    updateProfile(input: UpdateProfileInput!): AuthPayload!
+    updateUser(id: ID!, input: UpdateUserInput!): User!
+    deleteUser(id: ID!): Response!
+
+    createProduct(input: ProductInput!): Product!
+    updateProduct(id: ID!, input: UpdateProductInput!): Product!
+    deleteProduct(id: ID!): Response!
+
+    createCategory(name: String!): Category!
+    updateCategory(id: ID!, name: String!): Category!
+    deleteCategory(id: ID!): Response!
+
+    createSubCategory(name: String!, categoryId: ID!): SubCategory!
+    updateSubCategory(
+      id: ID!
+      name: String
+      categoryId: ID
+    ): SubCategory!
+    deleteSubCategory(id: ID!): Response!
+
+    createApplication(
+      productId: ID!
+      questions: [QuestionInput!]
+    ): Application!
+    updateApplicationReturned(id: ID!): Application!
+
+    addToCart(productId: ID!, qty: Int): Cart!
+    updateCartItem(productId: ID!, qty: Int!): Cart!
+    removeFromCart(productId: ID!): Cart!
+    clearCart: Cart!
+
+    createOrder: Order!
+    updateOrderStatus(id: ID!, status: OrderStatus!): Order!
+
+    createReview(productId: ID!, rating: Float!, comment: String): Review!
+    updateReview(id: ID!, rating: Float, comment: String): Review!
+  }
+`;
+
+export default typeDefs;

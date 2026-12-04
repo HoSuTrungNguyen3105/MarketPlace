@@ -1,4 +1,9 @@
-import axios from 'axios';
+import client, { parseUserInfo } from '../lib/apollo'
+import { getErrorMessage, isAuthError } from '../lib/errors'
+import { LOGIN, REGISTER, UPDATE_PROFILE, UPDATE_USER, DELETE_USER } from '../graphql/mutations'
+import { USER_PROFILE, USER_BY_ID, USERS_LIST } from '../graphql/queries'
+import { useAuthStore } from '../stores/authStore'
+import { useCartStore } from '../stores/cartStore'
 import {
 	USER_DETAILS_FAIL,
 	USER_DETAILS_REQUEST,
@@ -24,410 +29,258 @@ import {
 	USER_UPDATE_FAIL,
 	USER_UPDATE_SUCCESS,
 	USER_UPDATE_REQUEST,
-} from '../constants/userConstants';
-import { ORDER_LIST_MY_RESET } from '../constants/orderConstants';
+} from '../constants/userConstants'
+import { ORDER_LIST_MY_RESET } from '../constants/orderConstants'
+
+// Lưu userInfo dạng PHẲNG (đúng shape reducers/screens đang dùng:
+// userInfo._id / .name / .email / .isAdmin / .token).
+// Bản cũ lưu cả body response axios khiến sau khi reload userInfo
+// thành { data: { authUser } } và screens đọc sai — đã chuẩn hoá ở đây,
+// getToken()/parseUserInfo() trong lib/apollo vẫn đọc được shape cũ.
+const persistUserInfo = (userInfo) => {
+	localStorage.setItem('userInfo', JSON.stringify(userInfo))
+	useAuthStore.getState().setUser(userInfo)
+}
 
 export const login = (email, password) => async (dispatch) => {
 	try {
-		dispatch({
-			type: USER_LOGIN_REQUEST,
-		});
+		dispatch({ type: USER_LOGIN_REQUEST })
 
-		const config = {
-			headers: {
-				'Content-Type': 'application/json',
-			},
-		};
-
-		const { data } = await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				query: `
-				{
-					authUser (email: "${email}", password: "${password}")  {
-						_id
-						name
-						phoneNo
-						email
-						password
-						isAdmin
-						token
-					}
-				}`,
-			}),
-			config
-		);
-
-		console.log(data);
+		const { data } = await client.mutate({
+			mutation: LOGIN,
+			variables: { email, password },
+		})
 
 		dispatch({
 			type: USER_LOGIN_SUCCESS,
-			payload: data.data.authUser,
-		});
+			payload: data.login,
+		})
 
-		localStorage.setItem('userInfo', JSON.stringify(data));
+		persistUserInfo(data.login)
 	} catch (error) {
 		dispatch({
 			type: USER_LOGIN_FAIL,
-			payload:
-				error.response && error.response.data.message
-					? error.response.data.message
-					: error.message,
-		});
+			payload: getErrorMessage(error),
+		})
 	}
-};
+}
 
 export const logout = () => (dispatch) => {
-	localStorage.removeItem('userInfo');
-	localStorage.removeItem('cartItems');
-	localStorage.removeItem('shippingAddress');
-	localStorage.removeItem('paymentMethod');
-	dispatch({ type: USER_LOGOUT });
-	dispatch({ type: USER_DETAILS_RESET });
-	dispatch({ type: ORDER_LIST_MY_RESET });
-	dispatch({ type: USER_LIST_RESET });
-	document.location.href = '/login';
-};
+	localStorage.removeItem('userInfo')
+	localStorage.removeItem('cartItems')
+	localStorage.removeItem('shippingAddress')
+	localStorage.removeItem('paymentMethod')
+	useAuthStore.getState().clearUser()
+	useCartStore.getState().clear()
+	client.clearStore().catch(() => {})
+	dispatch({ type: USER_LOGOUT })
+	dispatch({ type: USER_DETAILS_RESET })
+	dispatch({ type: ORDER_LIST_MY_RESET })
+	dispatch({ type: USER_LIST_RESET })
+	document.location.href = '/login'
+}
 
-export const register = (name, email, password) => async (dispatch) => {
+export const register = (name, email, password, phoneNo) => async (dispatch) => {
 	try {
-		dispatch({
-			type: USER_REGISTER_REQUEST,
-		});
+		dispatch({ type: USER_REGISTER_REQUEST })
 
-		const config = {
-			headers: {
-				'Content-Type': 'application/json',
-			},
-		};
+		const variables = { name, email, password }
+		// Chỉ gửi phoneNo khi caller truyền thật — bản cũ hardcode
+		// '1234567890' là dữ liệu giả nên bỏ.
+		if (phoneNo) variables.phoneNo = phoneNo
 
-		const userInput = {
-			name: name,
-			phoneNo: '1234567890',
-			email: email,
-			password: password,
-			isAdmin: false,
-		};
-
-		const { data } = await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				mutation: `
-				{
-					registerUser (userInput: ${userInput}) {
-						_id
-						name
-						phoneNo
-						email
-						password
-						isAdmin
-						token
-					}
-				}
-				`,
-			}),
-			config
-		);
+		const { data } = await client.mutate({
+			mutation: REGISTER,
+			variables,
+		})
 
 		dispatch({
 			type: USER_REGISTER_SUCCESS,
-			payload: data.data.registerUser,
-		});
+			payload: data.register,
+		})
 
 		dispatch({
 			type: USER_LOGIN_SUCCESS,
-			payload: data.data.registerUser,
-		});
+			payload: data.register,
+		})
 
-		localStorage.setItem('userInfo', JSON.stringify(data));
+		persistUserInfo(data.register)
 	} catch (error) {
 		dispatch({
 			type: USER_REGISTER_FAIL,
-			payload:
-				error.response && error.response.data.message
-					? error.response.data.message
-					: error.message,
-		});
+			payload: getErrorMessage(error),
+		})
 	}
-};
+}
 
 export const getUserDetails = (id) => async (dispatch, getState) => {
 	try {
-		dispatch({
-			type: USER_DETAILS_REQUEST,
-		});
+		dispatch({ type: USER_DETAILS_REQUEST })
 
-		const {
-			userLogin: { userInfo },
-		} = getState();
+		// 'profile' — hoặc id trùng user đang đăng nhập (ProfileScreen gọi
+		// bằng userInfo._id của chính mình) — thì dùng query `me`;
+		// còn lại (admin xem/sửa user khác) dùng userById.
+		const currentUser = parseUserInfo()
+		const isSelf =
+			id === 'profile' || (currentUser && String(currentUser._id) === String(id))
 
-		const config = {
-			headers: {
-				Authorization: `Bearer ${userInfo.token}`,
-				'Content-Type': 'application/json',
-			},
-		};
-
-		const { data } = await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				query: `
-				{
-					getUserById (userId: "${id}") {
-						_id
-						name
-						phoneNo
-						email
-						password
-						isAdmin
-						token
-					}
-				}
-				`,
-			}),
-			config
-		);
+		let user
+		if (isSelf) {
+			const { data } = await client.query({
+				query: USER_PROFILE,
+				fetchPolicy: 'network-only',
+			})
+			user = data.me
+		} else {
+			const { data } = await client.query({
+				query: USER_BY_ID,
+				variables: { id },
+				fetchPolicy: 'network-only',
+			})
+			user = data.userById
+		}
 
 		dispatch({
 			type: USER_DETAILS_SUCCESS,
-			payload: data.data.getUserById,
-		});
+			payload: user,
+		})
 	} catch (error) {
-		const message =
-			error.response && error.response.data.message
-				? error.response.data.message
-				: error.message;
-		if (message === 'Not authorized, token failed') {
-			dispatch(logout());
+		const message = getErrorMessage(error)
+		if (isAuthError(message)) {
+			dispatch(logout())
 		}
 		dispatch({
 			type: USER_DETAILS_FAIL,
 			payload: message,
-		});
+		})
 	}
-};
+}
 
 export const updateUserProfile = (user) => async (dispatch, getState) => {
 	try {
-		dispatch({
-			type: USER_UPDATE_PROFILE_REQUEST,
-		});
+		dispatch({ type: USER_UPDATE_PROFILE_REQUEST })
 
-		const {
-			userLogin: { userInfo },
-		} = getState();
+		const input = {}
+		if (user.name !== undefined) input.name = user.name
+		if (user.email !== undefined) input.email = user.email
+		if (user.phoneNo !== undefined) input.phoneNo = user.phoneNo
+		// Không gửi password rỗng (form Profile để trống khi không đổi)
+		if (user.password) input.password = user.password
 
-		const config = {
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${userInfo.token}`,
-			},
-		};
-
-		const { data } = await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				mutation: `
-			{
-				updateUserProfile (userInput: ${user}) {
-					_id
-					name
-					phoneNo
-					email
-					password
-					isAdmin
-					token
-				}
-			}
-			`,
-			}),
-			config
-		);
+		const { data } = await client.mutate({
+			mutation: UPDATE_PROFILE,
+			variables: { input },
+		})
 
 		dispatch({
 			type: USER_UPDATE_PROFILE_SUCCESS,
-			payload: data.data.updateUserProfile,
-		});
+			payload: data.updateProfile,
+		})
 
 		dispatch({
 			type: USER_LOGIN_SUCCESS,
-			payload: data.data.updateUserProfile,
-		});
-		localStorage.setItem('userInfo', JSON.stringify(data));
+			payload: data.updateProfile,
+		})
+
+		// updateProfile có thể không trả token mới — giữ token cũ nếu thiếu
+		const merged = { ...parseUserInfo(), ...data.updateProfile }
+		if (!merged.token) {
+			const current = parseUserInfo()
+			if (current && current.token) merged.token = current.token
+		}
+		persistUserInfo(merged)
 	} catch (error) {
-		const message =
-			error.response && error.response.data.message
-				? error.response.data.message
-				: error.message;
-		if (message === 'Not authorized, token failed') {
-			dispatch(logout());
+		const message = getErrorMessage(error)
+		if (isAuthError(message)) {
+			dispatch(logout())
 		}
 		dispatch({
 			type: USER_UPDATE_PROFILE_FAIL,
 			payload: message,
-		});
+		})
 	}
-};
+}
 
 export const listUsers = () => async (dispatch, getState) => {
 	try {
-		dispatch({
-			type: USER_LIST_REQUEST,
-		});
+		dispatch({ type: USER_LIST_REQUEST })
 
-		const {
-			userLogin: { userInfo },
-		} = getState();
-
-		const config = {
-			headers: {
-				Authorization: `Bearer ${userInfo.token}`,
-			},
-		};
-
-		const { data } = await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				query: `
-				{
-					getUsers {
-						_id
-						name
-						phoneNo
-						email
-						password
-						isAdmin
-						token
-					}
-				}
-				`,
-			}),
-			config
-		);
+		const { data } = await client.query({
+			query: USERS_LIST,
+			fetchPolicy: 'network-only',
+		})
 
 		dispatch({
 			type: USER_LIST_SUCCESS,
-			payload: data.data.getUsers,
-		});
+			payload: data.users,
+		})
 	} catch (error) {
-		const message =
-			error.response && error.response.data.message
-				? error.response.data.message
-				: error.message;
-		if (message === 'Not authorized, token failed') {
-			dispatch(logout());
+		const message = getErrorMessage(error)
+		if (isAuthError(message)) {
+			dispatch(logout())
 		}
 		dispatch({
 			type: USER_LIST_FAIL,
 			payload: message,
-		});
+		})
 	}
-};
+}
 
 export const deleteUser = (id) => async (dispatch, getState) => {
 	try {
-		dispatch({
-			type: USER_DELETE_REQUEST,
-		});
+		dispatch({ type: USER_DELETE_REQUEST })
 
-		const {
-			userLogin: { userInfo },
-		} = getState();
+		await client.mutate({
+			mutation: DELETE_USER,
+			variables: { id },
+		})
 
-		const config = {
-			headers: {
-				Authorization: `Bearer ${userInfo.token}`,
-			},
-		};
-
-		await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				mutation: `
-				{
-					deleteUser (userId: ${id}) {
-						msg
-					}
-				}
-				`,
-			}),
-			config
-		);
-
-		dispatch({ type: USER_DELETE_SUCCESS });
+		dispatch({ type: USER_DELETE_SUCCESS })
 	} catch (error) {
-		const message =
-			error.response && error.response.data.message
-				? error.response.data.message
-				: error.message;
-		if (message === 'Not authorized, token failed') {
-			dispatch(logout());
+		const message = getErrorMessage(error)
+		if (isAuthError(message)) {
+			dispatch(logout())
 		}
 		dispatch({
 			type: USER_DELETE_FAIL,
 			payload: message,
-		});
+		})
 	}
-};
+}
 
 export const updateUser = (user) => async (dispatch, getState) => {
 	try {
-		dispatch({
-			type: USER_UPDATE_REQUEST,
-		});
+		dispatch({ type: USER_UPDATE_REQUEST })
 
-		const {
-			userLogin: { userInfo },
-		} = getState();
+		const input = {}
+		if (user.name !== undefined) input.name = user.name
+		if (user.email !== undefined) input.email = user.email
+		if (user.phoneNo !== undefined) input.phoneNo = user.phoneNo
+		if (user.mobile !== undefined && input.phoneNo === undefined) {
+			input.phoneNo = user.mobile
+		}
+		if (user.isAdmin !== undefined) input.isAdmin = user.isAdmin
+		// LƯU Ý: bản cũ ép isAdmin: true cho mọi user được sửa — đó là bug,
+		// nay tôn trọng đúng giá trị form gửi lên.
 
-		const config = {
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${userInfo.token}`,
-			},
-		};
+		const { data } = await client.mutate({
+			mutation: UPDATE_USER,
+			variables: { id: user._id, input },
+		})
 
-		const userInput = {
-			...user,
-			isAdmin: true,
-		};
+		dispatch({ type: USER_UPDATE_SUCCESS })
 
-		const { data } = await axios.post(
-			'http://localhost:5000/graphql',
-			JSON.stringify({
-				mutation: `
-				{
-					updateUser (userId: ${user._id}, userInput: ${userInput}) {
-						_id
-						name
-						phoneNo
-						email
-						password
-						isAdmin
-						token
-					}
-				}
-			`,
-			}),
-			config
-		);
+		dispatch({ type: USER_DETAILS_SUCCESS, payload: data.updateUser })
 
-		dispatch({ type: USER_UPDATE_SUCCESS });
-
-		dispatch({ type: USER_DETAILS_SUCCESS, payload: data.data.updateUser });
-
-		dispatch({ type: USER_DETAILS_RESET });
+		dispatch({ type: USER_DETAILS_RESET })
 	} catch (error) {
-		const message =
-			error.response && error.response.data.message
-				? error.response.data.message
-				: error.message;
-		if (message === 'Not authorized, token failed') {
-			dispatch(logout());
+		const message = getErrorMessage(error)
+		if (isAuthError(message)) {
+			dispatch(logout())
 		}
 		dispatch({
 			type: USER_UPDATE_FAIL,
 			payload: message,
-		});
+		})
 	}
-};
+}
