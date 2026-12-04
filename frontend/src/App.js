@@ -20,7 +20,8 @@ import ProductEditScreen from './screens/ProductEditScreen';
 import OrderListScreen from './screens/OrderListScreen';
 import UserDashboard from './components/Dashboard/UserDashboard';
 import SustainabilityDashboard from './components/Dashboard/SustainabilityDashboard';
-import AdminDashboard from './components/Admin/AdminDashboard';
+import AdminDashboard from './components/Admin/AdminDashboard'
+import AdminConsole from './components/Admin/AdminConsole';
 
 const App = () => {
 	return (
@@ -71,6 +72,7 @@ const App = () => {
 						exact
 					/>
 					<Route path="/admin" component={AdminDashboard} exact />
+					<Route path="/admin-dashboard" component={AdminConsole} exact />
 					<Route
 						path="/search/:keyword"
 						component={HomeScreen}

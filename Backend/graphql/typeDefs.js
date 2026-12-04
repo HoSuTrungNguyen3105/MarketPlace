@@ -217,6 +217,7 @@ const typeDefs = `#graphql
     _id: ID!
     title: String
     listingType: String
+    status: String
     createdAt: String
   }
 
@@ -224,6 +225,15 @@ const typeDefs = `#graphql
     _id: ID!
     title: String
     reportsCount: Int!
+    createdAt: String
+  }
+
+  type StatusCounts {
+    available: Int!
+    reserved: Int!
+    completed: Int!
+    hidden: Int!
+    pending: Int!
   }
 
   type RecentActivities {
@@ -239,6 +249,7 @@ const typeDefs = `#graphql
     completedTransactions: Int!
     pendingRequests: Int!
     reportedProducts: Int!
+    statusCounts: StatusCounts!
     listingDistribution: ListingDistribution!
     popularCategories: [CategoryCount!]!
     userGrowth: [MonthlyCount!]!
