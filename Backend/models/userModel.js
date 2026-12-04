@@ -1,67 +1,49 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 
 const userSchema = mongoose.Schema(
   {
-    //accountId can be google Id, facebook Id, github Id etc.
-    accountId: {
-      type: String,
-    },
-    username: {
+    name: {
       type: String,
       required: true,
     },
-    firstname: {
-      type: String,
-      required: true,
-    },
-    lastname: {
+    phoneNo: {
       type: String,
       required: true,
     },
     email: {
       type: String,
       required: true,
+      unique: true,
     },
     password: {
       type: String,
       required: true,
     },
-    phone: {
-      type: Number,
-    },
-    location: {
-      type: String, // Địa chỉ hoặc vị trí rao bán
-    },
-    role: {
-      type: String,
-      enum: ["buyer", "seller", "admin"], // Phân quyền người dùng
-      default: "buyer",
-    },
-    profilePic: {
-      type: String,
-      default: "",
-    },
-    followers: [],
-    following: [],
-    isBlocked: {
+    isAdmin: {
       type: Boolean,
-      default: false, // Mặc định người dùng không bị chặn
+      required: true,
+      default: false,
     },
-    blockExpires: { type: Date },
-    loginAttempts: { type: Number, default: 0 },
-    lastLogin: {
-      type: Date,
-      default: Date.now,
-    },
-    soldItems: { type: Number, default: 0 },
-    activeListings: { type: Number, default: 0 },
-    responseRate: { type: Number, default: 0 },
-    isVerified: { type: Boolean, default: false },
-    verificationCode: { type: String },
-    verificationCodeExpires: { type: Date },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
-const UserModel = mongoose.model("User", userSchema);
-export default UserModel;
+userSchema.methods.matchPassword = async function (enteredPassword) {
+  return await bcrypt.compare(enteredPassword, this.password);
+};
+
+userSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) {
+    next();
+  }
+
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
+});
+
+const User = mongoose.model('User', userSchema);
+
+export default User;

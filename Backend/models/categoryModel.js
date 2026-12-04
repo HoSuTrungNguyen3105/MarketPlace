@@ -1,21 +1,10 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
-const categorySchema = mongoose.Schema(
+const CategorySchema = new mongoose.Schema(
   {
     name: {
       type: String,
       required: true,
-      unique: true,
-      trim: true,
-    },
-    description: {
-      type: String,
-      default: "", // Mô tả thêm về danh mục
-    },
-    parentCategory: {
-      type: mongoose.Schema.Types.ObjectId, // Danh mục cha (nếu có)
-      ref: "Category",
-      default: null,
     },
   },
   {
@@ -23,6 +12,6 @@ const categorySchema = mongoose.Schema(
   }
 );
 
-const CategoryModel = mongoose.model("Category", categorySchema);
+const Category = mongoose.model('Category', CategorySchema);
 
-export default CategoryModel;
+export default Category;
