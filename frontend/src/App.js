@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Route } from 'react-router-dom';
 import { Container } from 'react-bootstrap';
+import { useDispatch, useSelector } from 'react-redux';
+import { useQuery } from '@apollo/client';
+import { USER_PROFILE } from './graphql/queries';
+import { USER_LOGIN_SUCCESS } from './constants/userConstants';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import HomeScreen from './screens/HomeScreen';
@@ -26,6 +30,40 @@ import AdminDashboard from './components/Admin/AdminDashboard'
 import AdminConsole from './components/Admin/AdminConsole';
 
 const App = () => {
+	const dispatch = useDispatch();
+	const { userInfo } = useSelector((state) => state.userLogin);
+
+	// Mỗi lần tải app: nếu đang có phiên đăng nhập thì hỏi lại server
+	// thông tin tài khoản mới nhất (query `me`) và đồng bộ vào Redux +
+	// localStorage. Nhờ vậy các thay đổi ở phía server — ví dụ được cấp
+	// quyền admin trong database — có hiệu lực ngay khi F5, không cần
+	// đăng xuất/đăng nhập lại.
+	const { data: meData } = useQuery(USER_PROFILE, {
+		skip: !userInfo || !userInfo.token,
+		fetchPolicy: 'network-only',
+	});
+
+	useEffect(() => {
+		const me = meData && meData.me;
+		if (!me || !userInfo) return;
+		if (
+			me.isAdmin !== userInfo.isAdmin ||
+			me.name !== userInfo.name ||
+			me.email !== userInfo.email ||
+			me.phoneNo !== userInfo.phoneNo
+		) {
+			const merged = {
+				...userInfo,
+				name: me.name,
+				email: me.email,
+				phoneNo: me.phoneNo,
+				isAdmin: me.isAdmin,
+			};
+			localStorage.setItem('userInfo', JSON.stringify(merged));
+			dispatch({ type: USER_LOGIN_SUCCESS, payload: merged });
+		}
+	}, [meData, userInfo, dispatch]);
+
 	return (
 		<Router>
 			<Header />
