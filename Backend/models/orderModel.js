@@ -15,7 +15,7 @@ const OrderSchema = new mongoose.Schema({
     {
       productId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Product",
+        ref: "MarketplacePost", // Model bài đăng thực tế tên "MarketplacePost" (trước đây ref "Product" không tồn tại -> populate gãy)
         required: true,
       },
       quantity: { type: Number, required: true },

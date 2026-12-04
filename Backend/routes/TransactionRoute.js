@@ -10,9 +10,13 @@ import {
 
 const router = express.Router();
 
+// Mọi route giao dịch đều yêu cầu đăng nhập
+router.use(protectRoute);
+
 router.post("/", createTransaction);
 router.get("/", getTransactions);
+// "/check" phải khai báo TRƯỚC "/:id" — trước đây bị GET /:id nuốt mất
+router.get("/check", checkTransactionStatus);
 router.get("/:id", getTransactionById);
 router.put("/:id", updateTransactionStatus);
-router.get("/check", checkTransactionStatus);
 export default router;

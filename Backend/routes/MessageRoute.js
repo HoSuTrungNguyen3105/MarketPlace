@@ -16,6 +16,6 @@ router.get("/users", protectRoute, getUsersForSidebar);
 router.get("/contacts", protectRoute, getContacts);
 router.get("/:id", protectRoute, getMessages);
 router.post("/send/:id", protectRoute, sendMessage);
-router.delete("/:messageId", deleteMessage);
-router.get("/chat/:userId", getChatWithUser);
+router.delete("/:messageId", protectRoute, deleteMessage);
+router.get("/chat/:userId", protectRoute, getChatWithUser);
 export default router;

@@ -1,6 +1,6 @@
 import cloudinary from "../lib/cloudinary.js";
 import { getReceiverSocketId, io } from "../lib/socket.js";
-import MessageModel from "../models/messageModel.js";
+import MessageModel, { buildConversationId } from "../models/messageModel.js";
 import UserModel from "../models/userModel.js";
 
 export const getUsersForSidebar = async (req, res) => {
@@ -71,6 +71,18 @@ export const getUsersForSidebar = async (req, res) => {
       return 0;
     });
 
+    // Số tin chưa đọc theo từng đối tác (để hiện badge ở sidebar chat)
+    const unreadCounts = {};
+    for (const msg of messages) {
+      if (
+        msg.receiverId.toString() === loggedInUserId.toString() &&
+        !msg.isRead
+      ) {
+        const key = msg.senderId.toString();
+        unreadCounts[key] = (unreadCounts[key] || 0) + 1;
+      }
+    }
+
     // Lấy tin nhắn mới nhất của từng người dùng
     const usersWithLatestMessages = sortedUsers.map((user) => {
       const latestMessage = messages.find(
@@ -82,6 +94,7 @@ export const getUsersForSidebar = async (req, res) => {
       return {
         ...user.toObject(),
         latestMessage: latestMessage ? latestMessage.text : null, // Gửi kèm tin nhắn mới nhất
+        unreadCount: unreadCounts[user._id.toString()] || 0,
       };
     });
 
@@ -95,6 +108,12 @@ export const getChatWithUser = async (req, res) => {
   try {
     const { userId } = req.params; // ID của user được chọn để chat
     const currentUserId = req.user._id; // ID của user hiện tại
+
+    // Mở cuộc trò chuyện = đã đọc các tin đối phương gửi cho mình
+    await MessageModel.updateMany(
+      { senderId: userId, receiverId: currentUserId, isRead: false },
+      { isRead: true }
+    );
 
     // Tìm tất cả tin nhắn giữa user hiện tại và user được chọn
     const messages = await MessageModel.find({
@@ -115,6 +134,12 @@ export const getMessages = async (req, res) => {
   try {
     const { id: userToChatId } = req.params;
     const myId = req.user._id;
+
+    // Mở cuộc trò chuyện = đã đọc các tin đối phương gửi cho mình
+    await MessageModel.updateMany(
+      { senderId: userToChatId, receiverId: myId, isRead: false },
+      { isRead: true }
+    );
 
     const messages = await MessageModel.find({
       $or: [
@@ -149,6 +174,8 @@ export const sendMessage = async (req, res) => {
       receiverId,
       text,
       image: imageUrl,
+      conversationId: buildConversationId(senderId, receiverId),
+      isRead: false,
     });
 
     // Lưu tin nhắn vào cơ sở dữ liệu

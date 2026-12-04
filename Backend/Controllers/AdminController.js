@@ -1,4 +1,60 @@
-import UserModel from "../models/userModel";
+import UserModel from "../models/userModel.js";
+import MessageModel from "../models/messageModel.js";
+import PostModel from "../models/postModel.js";
+
+// Kiểm duyệt bài đăng (admin quyết định cuối cùng):
+// action=approve -> moderationStatus=approved; reject -> moderationStatus=rejected + status=REJECTED;
+// hide -> status=HIDDEN; unhide -> status=AVAILABLE
+export const moderatePost = async (req, res) => {
+  const { postId } = req.params;
+  const { action } = req.body;
+  try {
+    const post = await PostModel.findById(postId);
+    if (!post) {
+      return res.status(404).json({ message: "Bài đăng không tồn tại." });
+    }
+    switch (action) {
+      case "approve":
+        post.moderationStatus = "approved";
+        break;
+      case "reject":
+        post.moderationStatus = "rejected";
+        post.status = "REJECTED";
+        post.isAvailable = false;
+        break;
+      case "hide":
+        post.status = "HIDDEN";
+        post.isAvailable = false;
+        break;
+      case "unhide":
+        post.status = "AVAILABLE";
+        post.isAvailable = true;
+        break;
+      default:
+        return res.status(400).json({ message: "Action không hợp lệ." });
+    }
+    await post.save();
+    res.status(200).json({ message: "Đã cập nhật kiểm duyệt.", post });
+  } catch (error) {
+    console.error("Error moderating post:", error);
+    res.status(500).json({ message: "Lỗi khi kiểm duyệt bài đăng." });
+  }
+};
+
+// Xoá hẳn bài đăng (admin)
+export const deletePostAdmin = async (req, res) => {
+  const { postId } = req.params;
+  try {
+    const post = await PostModel.findByIdAndDelete(postId);
+    if (!post) {
+      return res.status(404).json({ message: "Bài đăng không tồn tại." });
+    }
+    res.status(200).json({ message: "Đã xoá bài đăng." });
+  } catch (error) {
+    console.error("Error deleting post:", error);
+    res.status(500).json({ message: "Lỗi khi xoá bài đăng." });
+  }
+};
 
 export const getAllUsers = async (req, res) => {
   try {
@@ -50,7 +106,7 @@ export const getUserById = async (req, res) => {
 export const allchatUser = async (req, res) => {
   const { userId } = req.params;
   try {
-    const user = await messageModel.findById(userId);
+    const user = await UserModel.findById(userId);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -86,7 +142,7 @@ export const allchatUser = async (req, res) => {
 };
 export const getAllMessages = async (req, res) => {
   try {
-    const messages = await messageModel
+    const messages = await MessageModel
       .find()
       .populate("senderId", "username") // Lấy thông tin người gửi
       .populate("receiverId", "username"); // Lấy thông tin người nhận
@@ -130,7 +186,7 @@ export const deleteMessage = async (req, res) => {
   const { id } = req.params; // Lấy ID của tin nhắn từ request params
 
   try {
-    const message = await messageModel.findById(id); // Tìm tin nhắn theo ID
+    const message = await MessageModel.findById(id); // Tìm tin nhắn theo ID
 
     if (!message) {
       return res.status(404).json({ message: "Không tìm thấy tin nhắn" });

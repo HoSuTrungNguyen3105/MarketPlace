@@ -2,8 +2,7 @@ import UserModel from "../models/userModel.js";
 import cloudinary from "../lib/cloudinary.js"; // Đảm bảo đã cấu hình Cloudinary
 import MarkModel from "../models/markModel.js";
 import mongoose from "mongoose";
-import postModel from "../models/postModel.js";
-import Post from "../models/postModel.js";
+import PostModel from "../models/postModel.js";
 export const createPost = async (req, res) => {
   try {
     const {
@@ -13,14 +12,18 @@ export const createPost = async (req, res) => {
       price,
       location,
       contact,
-      userId,
       images,
       condition,
       customFields,
     } = req.body;
+    const listingType = ["GIVE", "SWAP", "SELL"].includes(req.body.listingType)
+      ? req.body.listingType
+      : "SELL";
+    // Ưu tiên user từ token (protectRoute); fallback userId trong body cho luồng cũ
+    const userId = req.user?._id || req.body.userId;
 
-    // Kiểm tra người dùng
-    const user = await UserModel.findByPk(userId);
+    // Kiểm tra người dùng (Mongoose findById — trước đây dùng findByPk của Sequelize nên gãy)
+    const user = await UserModel.findById(userId);
     if (!user) {
       return res
         .status(400)
@@ -34,10 +37,16 @@ export const createPost = async (req, res) => {
         .json({ message: "Tiêu đề là bắt buộc", field: "title" });
     }
 
-    if (!price || price <= 0) {
+    const numericPrice = Number(price) || 0;
+    if (listingType === "SELL" && numericPrice <= 0) {
       return res
         .status(400)
-        .json({ message: "Giá phải lớn hơn 0", field: "price" });
+        .json({ message: "Giá phải lớn hơn 0 đối với tin bán (SELL)", field: "price" });
+    }
+    if (listingType === "GIVE" && numericPrice !== 0) {
+      return res
+        .status(400)
+        .json({ message: "Tin tặng (GIVE) phải có giá 0", field: "price" });
     }
 
     // Kiểm tra danh mục
@@ -61,19 +70,20 @@ export const createPost = async (req, res) => {
     const imageUrls = await handleImageUpload(images);
 
     // Thay thế dấu xuống hàng và khoảng trắng bằng các ký tự đặc biệt
-    const formattedDescription = description.replace(/\n/g, "{{newline}}");
+    const formattedDescription = (description || "").replace(/\n/g, "{{newline}}");
 
-    // Tạo bài đăng mới
+    // Tạo bài đăng mới (schema images là [String], customFields là Map — lưu đúng kiểu, không stringify)
     const newPost = await PostModel.create({
       title,
       description: formattedDescription, // Lưu description đã giữ nguyên khoảng trắng và xuống dòng
       category: cate,
-      price,
+      listingType,
+      price: listingType === "GIVE" ? 0 : numericPrice,
       location,
       contact,
-      images: JSON.stringify(imageUrls), // Lưu mảng các URL ảnh dưới dạng JSON
-      condition: condition || "used", // Giá trị mặc định là "used"
-      customFields: JSON.stringify(customFields || {}),
+      images: imageUrls,
+      condition: condition || "GOOD",
+      customFields: customFields || {},
       userId,
     });
 
@@ -109,20 +119,169 @@ const handleImageUpload = async (images) => {
 
 export const getAllPosts = async (req, res) => {
   try {
-    const posts = await PostModel.find()
-      .populate("userId", "username _id") // Trả cả username và _id từ UserModel
-      .sort({ createdAt: -1 });
+    const {
+      q,
+      category,
+      listingType,
+      condition,
+      location,
+      sort = "newest",
+      page = 1,
+      limit = 20,
+      moderationStatus,
+    } = req.query;
 
-    if (!posts) {
-      return res.status(404).json({ message: "No posts found" });
+    const filter = {};
+    if (category !== undefined && category !== "") {
+      const cate = Number(category);
+      if (!Number.isNaN(cate)) filter.category = cate;
+    }
+    if (["GIVE", "SWAP", "SELL"].includes(listingType)) {
+      filter.listingType = listingType;
+    }
+    if (condition) filter.condition = condition;
+    if (["pending", "approved", "rejected"].includes(moderationStatus)) {
+      filter.moderationStatus = moderationStatus;
+    }
+    if (location) filter.location = { $regex: location, $options: "i" };
+    if (q) {
+      // Ưu tiên text index; fallback regex nếu text search không có kết quả do index chưa kịp tạo
+      filter.$text = { $search: q };
+    }
+
+    const sortOptions = {
+      newest: { createdAt: -1 },
+      oldest: { createdAt: 1 },
+      price_asc: { price: 1 },
+      price_desc: { price: -1 },
+      most_viewed: { views: -1 },
+    };
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+
+    let posts;
+    let total;
+    try {
+      [posts, total] = await Promise.all([
+        PostModel.find(filter)
+          .populate("userId", "username _id") // Trả cả username và _id từ UserModel
+          .sort(sortOptions[sort] || sortOptions.newest)
+          .skip((pageNum - 1) * limitNum)
+          .limit(limitNum),
+        PostModel.countDocuments(filter),
+      ]);
+    } catch (err) {
+      if (q && err.code === 27) {
+        // Text index chưa tồn tại -> fallback tìm theo regex trên title/description
+        const { $text, ...rest } = filter;
+        const regexFilter = {
+          ...rest,
+          $or: [
+            { title: { $regex: q, $options: "i" } },
+            { description: { $regex: q, $options: "i" } },
+          ],
+        };
+        [posts, total] = await Promise.all([
+          PostModel.find(regexFilter)
+            .populate("userId", "username _id")
+            .sort(sortOptions[sort] || sortOptions.newest)
+            .skip((pageNum - 1) * limitNum)
+            .limit(limitNum),
+          PostModel.countDocuments(regexFilter),
+        ]);
+      } else {
+        throw err;
+      }
     }
 
     return res.json({
       status: "Success",
       data: posts, // Trả về danh sách bài đăng với thông tin báo cáo
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      },
     });
   } catch (error) {
+    console.error("Error in getAllPosts:", error);
     res.status(500).json({ message: "Error retrieving posts" });
+  }
+};
+
+// Lấy danh sách bài đăng của một user (trang profile / My Listings)
+export const getPostsByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: "Invalid userId" });
+    }
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const [posts, total] = await Promise.all([
+      PostModel.find({ userId })
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      PostModel.countDocuments({ userId }),
+    ]);
+    return res.json({
+      status: "Success",
+      data: posts,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      },
+    });
+  } catch (error) {
+    console.error("Error in getPostsByUser:", error);
+    res.status(500).json({ message: "Error retrieving posts" });
+  }
+};
+
+// Cập nhật bài đăng — chỉ chủ sở hữu mới sửa được
+export const updatePost = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const post = await PostModel.findById(id);
+    if (!post) {
+      return res.status(404).json({ message: "Post not found" });
+    }
+    const requesterId = req.user?._id || req.body.userId;
+    if (!requesterId || post.userId.toString() !== requesterId.toString()) {
+      return res.status(403).json({ message: "Bạn không có quyền sửa bài đăng này" });
+    }
+    const allowed = [
+      "title",
+      "description",
+      "category",
+      "price",
+      "location",
+      "contact",
+      "condition",
+      "listingType",
+      "status",
+      "images",
+      "customFields",
+    ];
+    for (const field of allowed) {
+      if (req.body[field] !== undefined) post[field] = req.body[field];
+    }
+    if (post.listingType === "GIVE") post.price = 0;
+    if (post.listingType === "SELL" && (!post.price || post.price <= 0)) {
+      return res
+        .status(400)
+        .json({ message: "Giá phải lớn hơn 0 đối với tin bán (SELL)", field: "price" });
+    }
+    await post.save();
+    return res.json({ status: "Success", data: post });
+  } catch (error) {
+    console.error("Error in updatePost:", error);
+    res.status(500).json({ message: "Error updating post" });
   }
 };
 export const fetchAllPost = async (req, res) => {
@@ -342,7 +501,7 @@ export const delete1UserPost = async (req, res) => {
 
 export const addBookmark = async (req, res) => {
   const { postId } = req.body;
-  const userId = req.user?.id; // Đảm bảo middleware thêm thông tin user vào req
+  const userId = req.user?._id || req.body.userId; // Từ token (protectRoute) hoặc body (luồng cũ)
 
   try {
     // Kiểm tra xem bài viết và người dùng có hợp lệ không
@@ -374,7 +533,7 @@ export const addBookmark = async (req, res) => {
 };
 export const deleteMark = async (req, res) => {
   const { postId } = req.params;
-  const userId = req.user?.id; // Lấy từ token (nếu dùng)
+  const userId = req.user?._id || req.body?.userId; // Từ token (protectRoute) hoặc body (luồng cũ)
 
   try {
     // Kiểm tra xem bài viết có trong danh sách đánh dấu của người dùng không
@@ -417,6 +576,22 @@ export const getBookmarks = async (req, res) => {
     res.status(200).json({ success: true, bookmarks });
   } catch (error) {
     console.error(error);
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi khi lấy danh sách bookmark" });
+  }
+};
+
+// Danh sách bookmark (wishlist) của user đang đăng nhập — cho User Dashboard
+export const getMyBookmarks = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+    const bookmarks = await MarkModel.find({ userId })
+      .populate("postId")
+      .sort({ createdAt: -1 });
+    res.status(200).json({ success: true, bookmarks });
+  } catch (error) {
+    console.error("Error in getMyBookmarks:", error);
     res
       .status(500)
       .json({ success: false, message: "Lỗi khi lấy danh sách bookmark" });
