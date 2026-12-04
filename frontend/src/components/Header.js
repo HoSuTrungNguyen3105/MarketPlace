@@ -141,7 +141,7 @@ const Header = () => {
 										</NavDropdown.Item>
 									</LinkContainer>
 									{userInfo.isAdmin && (
-										<LinkContainer to="/admin">
+										<LinkContainer to="/admin-dashboard">
 											<NavDropdown.Item>
 												Admin Dashboard
 											</NavDropdown.Item>
