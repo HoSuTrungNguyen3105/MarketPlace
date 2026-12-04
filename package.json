@@ -12,7 +12,11 @@
 		"data:destroy": "node Backend/seeder.js -d",
 		"dev": "concurrently \"npm run server\" \"npm run client\""
 	},
-	"author": "Jazib Dawre",
+	"author": {
+		"name": "Trung Nguyen",
+		"email": "trungnguyenhs3105@gmail.com",
+		"url": "https://github.com/HoSuTrungNguyen3105"
+	},
 	"license": "MIT",
 	"dependencies": {
 		"@apollo/server": "^4.13.0",
