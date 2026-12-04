@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import { axiosInstance } from "../../lib/axios";
-import { CATEGORIES } from "../../store/userPostStore";
+import { gql, useQuery } from "@apollo/client";
+import { CATEGORIES } from "../../lib/categories";
 import {
   DistributionBars,
   EmptyState,
@@ -18,23 +18,64 @@ import {
 const categoryName = (id) =>
   CATEGORIES.find((c) => c.id === Number(id))?.name || `Danh mục ${id}`;
 
-// Admin Dashboard — số liệu thật từ GET /api/stats/admin
+// Admin Dashboard — số liệu thật qua GraphQL: adminStats
+// (trước đây là REST /api/stats/admin, đã chuyển sang GraphQL).
+const ADMIN_STATS_QUERY = gql`
+  query ReuseHubAdminStats {
+    adminStats {
+      totalUsers
+      totalProducts
+      availableProducts
+      completedTransactions
+      pendingRequests
+      reportedProducts
+      listingDistribution {
+        GIVE
+        SWAP
+        SELL
+      }
+      popularCategories {
+        category
+        count
+      }
+      userGrowth {
+        month
+        count
+      }
+      productListings {
+        month
+        count
+      }
+      recentActivities {
+        newUsers {
+          _id
+          username
+          role
+          createdAt
+        }
+        newPosts {
+          _id
+          title
+          listingType
+          createdAt
+        }
+        reports {
+          _id
+          title
+          reportsCount
+        }
+      }
+    }
+  }
+`;
+
 const AdminDashboard = () => {
-  const [stats, setStats] = useState(null);
-  const [error, setError] = useState(null);
+  const { data, loading, error } = useQuery(ADMIN_STATS_QUERY);
 
-  useEffect(() => {
-    axiosInstance
-      .get("/stats/admin")
-      .then((res) => setStats(res.data.data))
-      .catch((err) =>
-        setError(err.response?.data?.message || "Không tải được thống kê.")
-      );
-  }, []);
+  if (error) return <ErrorState message={error.message} />;
+  if (loading || !data) return <LoadingState />;
 
-  if (error) return <ErrorState message={error} />;
-  if (!stats) return <LoadingState />;
-
+  const stats = data.adminStats;
   const dist = stats.listingDistribution || {};
 
   return (
@@ -138,7 +179,7 @@ const AdminDashboard = () => {
               <ul className="text-sm text-gray-600 space-y-1">
                 {stats.recentActivities.reports.map((p) => (
                   <li key={p._id}>
-                    {p.title} · {p.reports.length} lượt báo cáo
+                    {p.title} · {p.reportsCount} lượt báo cáo
                   </li>
                 ))}
               </ul>

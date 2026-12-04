@@ -1,25 +1,15 @@
 import { create } from "zustand";
 import { axiosInstance } from "../lib/axios";
 import toast from "react-hot-toast";
+import { CATEGORIES } from "../lib/categories";
+
+export { CATEGORIES };
 
 // Dữ liệu tham chiếu tĩnh (không phải dữ liệu nghiệp vụ):
 // - Danh mục: backend validate category là số 1..20 và hiện chưa có API danh mục,
 //   nên frontend giữ danh sách tên tương ứng. 5 mục đầu giữ nguyên như trước,
 //   bổ sung thêm cho đủ các nhóm đồ tái sử dụng phổ biến.
 // - Tỉnh/thành: danh sách tham chiếu cho form đăng ký/profile.
-export const CATEGORIES = [
-  { id: 1, name: "Điện tử" },
-  { id: 2, name: "Quần áo" },
-  { id: 3, name: "Thực phẩm" },
-  { id: 4, name: "Sách vở" },
-  { id: 5, name: "Đồ gia dụng" },
-  { id: 6, name: "Nội thất" },
-  { id: 7, name: "Xe cộ" },
-  { id: 8, name: "Đồ chơi & Mẹ bé" },
-  { id: 9, name: "Thể thao & Dã ngoại" },
-  { id: 10, name: "Khác" },
-];
-
 export const PROVINCES = [
   { id: 1, name: "Hà Nội" },
   { id: 2, name: "TP.HCM" },

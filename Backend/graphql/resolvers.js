@@ -12,6 +12,7 @@ import * as cartService from '../services/cartService.js';
 import * as orderService from '../services/orderService.js';
 import * as reviewService from '../services/reviewService.js';
 import * as dashboardService from '../services/dashboardService.js';
+import * as reuseStatsService from '../services/reuseStatsService.js';
 
 const idOf = (ref) => {
   if (!ref) return null;
@@ -79,6 +80,19 @@ const resolvers = {
       requireAdmin(context);
       return dashboardService.dashboardStats();
     },
+
+    // ReUseHub dashboards (data ported from the retired REST /api/stats/*)
+    myStats: (_parent, _args, context) =>
+      reuseStatsService.myStats(requireAuth(context)),
+    myListings: (_parent, { limit }, context) =>
+      reuseStatsService.myListings(requireAuth(context), limit),
+    myBookmarks: (_parent, _args, context) =>
+      reuseStatsService.myBookmarks(requireAuth(context)),
+    adminStats: (_parent, _args, context) => {
+      requireAdmin(context);
+      return reuseStatsService.adminStats();
+    },
+    sustainabilityStats: () => reuseStatsService.sustainabilityStats(),
   },
 
   Mutation: {

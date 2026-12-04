@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { axiosInstance } from "../../lib/axios";
-import { CATEGORIES } from "../../store/userPostStore";
+import React from "react";
+import { gql, useQuery } from "@apollo/client";
+import { CATEGORIES } from "../../lib/categories";
 import {
   DistributionBars,
   EmptyState,
@@ -16,23 +16,35 @@ import {
 const categoryName = (id) =>
   CATEGORIES.find((c) => c.id === Number(id))?.name || `Danh mục ${id}`;
 
-// Sustainability Dashboard — chỉ số tác động lấy thật từ GET /api/stats/sustainability.
+// Sustainability Dashboard — chỉ số tác động lấy thật qua GraphQL:
+// sustainabilityStats (trước đây là REST /api/stats/sustainability).
 // Không tự ước tính CO2/rác thải vì chưa có hệ số tham chiếu được xác thực.
+const SUSTAINABILITY_QUERY = gql`
+  query ReuseHubSustainability {
+    sustainabilityStats {
+      totalReusedItems
+      totalGivenItems
+      totalExchangedItems
+      totalParticipants
+      topReusedCategories {
+        category
+        count
+      }
+      reuseTrend {
+        month
+        count
+      }
+    }
+  }
+`;
+
 const SustainabilityDashboard = () => {
-  const [stats, setStats] = useState(null);
-  const [error, setError] = useState(null);
+  const { data, loading, error } = useQuery(SUSTAINABILITY_QUERY);
 
-  useEffect(() => {
-    axiosInstance
-      .get("/stats/sustainability")
-      .then((res) => setStats(res.data.data))
-      .catch((err) =>
-        setError(err.response?.data?.message || "Không tải được dữ liệu.")
-      );
-  }, []);
+  if (error) return <ErrorState message={error.message} />;
+  if (loading || !data) return <LoadingState />;
 
-  if (error) return <ErrorState message={error} />;
-  if (!stats) return <LoadingState />;
+  const stats = data.sustainabilityStats;
 
   return (
     <div>
