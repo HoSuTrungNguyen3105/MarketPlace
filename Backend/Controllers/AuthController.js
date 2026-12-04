@@ -83,13 +83,13 @@ export const registerUser = async (req, res) => {
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
-        user: "trungnguyenhs3105@gmail.com",
-        pass: "ugtu fnsp xbqa vdff",
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
       },
     });
 
     const mailOptions = {
-      from: "trungnguyenhs3105@gmail.com",
+      from: process.env.EMAIL_USER,
       to: email,
       subject: "Xác thực tài khoản",
       text: `Mã xác thực của bạn là: ${verificationCode}. Mã này sẽ hết hạn sau 15 phút.`,
@@ -274,13 +274,13 @@ export const forgetPassword = async (req, res) => {
     var transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
-        user: "trungnguyenhs3105@gmail.com",
-        pass: "ugtu fnsp xbqa vdff",
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
       },
     });
 
     var mailOptions = {
-      from: "trungnguyenhs3105@gmail.com",
+      from: process.env.EMAIL_USER,
       to: email,
       subject: "Gửi token để đặt lại mã",
       html: `

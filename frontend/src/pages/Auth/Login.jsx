@@ -9,7 +9,7 @@ const Login = () => {
     <div className="Login">
       <div className="a-left">
         <div className="a-webname">
-          <h1>TL SOSICAL</h1>
+          <h1>ReUseHub</h1>
         </div>
       </div>
       {/* <Login isAdminLogin={isAdminLogin} /> */}

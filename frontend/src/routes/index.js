@@ -16,15 +16,27 @@ import PostDetail from "../components/Post/PostDetail.jsx";
 import UProfile from "../components/Profile/UProfile.jsx";
 import FullSizeChat from "../pages/Chat/FullSizeChat.jsx";
 import Transaction from "../components/Transaction/Transaction.jsx";
+import MyRequests from "../components/Transaction/MyRequests.jsx";
 import Post from "../components/Admin/Post.jsx";
 import User from "../components/Admin/User.jsx";
 import Setting from "../components/Admin/Setting.jsx";
 import Confirm from "../components/Admin/Confirm.jsx";
+import AdminDashboard from "../components/Admin/AdminDashboard.jsx";
+import AdminReports from "../components/Admin/Reports.jsx";
+import UserDashboard from "../components/Dashboard/UserDashboard.jsx";
+import SustainabilityDashboard from "../components/Dashboard/SustainabilityDashboard.jsx";
 
 // Tạo PrivateRoute cho các trang yêu cầu đăng nhập
 const PrivateRoute = ({ children }) => {
   const { authUser } = useAuthStore();
   return authUser ? children : <Navigate to="/login" />;
+};
+
+// Tạo AdminRoute: yêu cầu đăng nhập VÀ role admin
+const AdminRoute = ({ children }) => {
+  const { authUser } = useAuthStore();
+  if (!authUser) return <Navigate to="/login" />;
+  return authUser.role === "admin" ? children : <Navigate to="/" />;
 };
 
 // Tạo PublicRoute cho các trang không yêu cầu đăng nhập
@@ -39,6 +51,10 @@ const router = createBrowserRouter([
     path: "/",
     element: <App />,
     children: [
+      {
+        index: true,
+        element: <Navigate to="/post" />,
+      },
       {
         path: "/home",
         element: (
@@ -88,6 +104,30 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "/dashboard",
+        element: (
+          <PrivateRoute>
+            <UserDashboard />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: "/sustainability",
+        element: (
+          <PrivateRoute>
+            <SustainabilityDashboard />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: "/my-requests",
+        element: (
+          <PrivateRoute>
+            <MyRequests />
+          </PrivateRoute>
+        ),
+      },
+      {
         path: "/transactions",
         element: (
           <PrivateRoute>
@@ -97,7 +137,11 @@ const router = createBrowserRouter([
       },
       {
         path: "/confirm",
-        element: <Confirm />,
+        element: (
+          <PrivateRoute>
+            <Confirm />
+          </PrivateRoute>
+        ),
       },
       {
         path: "/post",
@@ -137,18 +181,26 @@ const router = createBrowserRouter([
       },
       {
         path: "/settings",
-        element: <Setting />,
+        element: (
+          <PrivateRoute>
+            <Setting />
+          </PrivateRoute>
+        ),
       },
     ],
   },
   {
     path: "/admin",
     element: (
-      <PrivateRoute>
+      <AdminRoute>
         <AdminLayout />
-      </PrivateRoute>
+      </AdminRoute>
     ),
     children: [
+      {
+        index: true,
+        element: <AdminDashboard />,
+      },
       {
         path: "posts",
         element: <Post />,
@@ -156,6 +208,10 @@ const router = createBrowserRouter([
       {
         path: "users",
         element: <User />,
+      },
+      {
+        path: "reports",
+        element: <AdminReports />,
       },
     ],
   },

@@ -55,7 +55,10 @@ const Navbar = () => {
           </Link>
 
           <Link to="/">
-            <span className="text-lg font-semibold">Circle App</span>
+            <span className="text-lg font-semibold">ReUseHub</span>
+            <span className="block text-xs text-gray-500 font-normal">
+              Give Things a Second Life
+            </span>
           </Link>
         </div>
 
@@ -81,7 +84,7 @@ const Navbar = () => {
               {isSearchPage ? (
                 <input
                   type="text"
-                  placeholder="Search for atta, dal, and more."
+                  placeholder="Tìm đồ cũ, đồ tặng, đồ trao đổi..."
                   autoFocus
                   defaultValue={searchText}
                   className="bg-transparent w-full h-full px-2 outline-none"
@@ -94,13 +97,13 @@ const Navbar = () => {
                 >
                   <TypeAnimation
                     sequence={[
-                      'Search "milk"',
+                      'Tìm "bàn học cũ"',
                       1000,
-                      'Search "bread"',
+                      'Tìm "sách giáo khoa"',
                       1000,
-                      'Search "sugar"',
+                      'Tìm "xe đạp cũ"',
                       1000,
-                      'Search "paneer"',
+                      'Tìm "đồ tặng miễn phí"',
                       1000,
                     ]}
                     wrapper="span"

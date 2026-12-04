@@ -2,361 +2,253 @@ import { create } from "zustand";
 import { axiosInstance } from "../lib/axios";
 import toast from "react-hot-toast";
 
-// Mock data
-const mockCategories = [
+// Dữ liệu tham chiếu tĩnh (không phải dữ liệu nghiệp vụ):
+// - Danh mục: backend validate category là số 1..20 và hiện chưa có API danh mục,
+//   nên frontend giữ danh sách tên tương ứng. 5 mục đầu giữ nguyên như trước,
+//   bổ sung thêm cho đủ các nhóm đồ tái sử dụng phổ biến.
+// - Tỉnh/thành: danh sách tham chiếu cho form đăng ký/profile.
+export const CATEGORIES = [
   { id: 1, name: "Điện tử" },
   { id: 2, name: "Quần áo" },
   { id: 3, name: "Thực phẩm" },
   { id: 4, name: "Sách vở" },
   { id: 5, name: "Đồ gia dụng" },
+  { id: 6, name: "Nội thất" },
+  { id: 7, name: "Xe cộ" },
+  { id: 8, name: "Đồ chơi & Mẹ bé" },
+  { id: 9, name: "Thể thao & Dã ngoại" },
+  { id: 10, name: "Khác" },
 ];
 
-const mockPosts = [
-  {
-    _id: "1",
-    title: "Mock Post 1",
-    description: "This is a mock post",
-    category: "Điện tử",
-    price: 100,
-    images: ["https://via.placeholder.com/150"],
-    isApproved: true,
-  },
-  {
-    _id: "2",
-    title: "Mock Post 2",
-    description: "Another mock post",
-    category: "Quần áo",
-    price: 50,
-    images: ["https://via.placeholder.com/150"],
-    isApproved: false,
-  },
-];
-
-const mockProvinces = [
+export const PROVINCES = [
   { id: 1, name: "Hà Nội" },
   { id: 2, name: "TP.HCM" },
   { id: 3, name: "Đà Nẵng" },
+  { id: 4, name: "Cần Thơ" },
+  { id: 5, name: "Hải Phòng" },
+  { id: 6, name: "Bình Dương" },
+  { id: 7, name: "Đồng Nai" },
+  { id: 8, name: "Khánh Hòa" },
+  { id: 9, name: "Lâm Đồng" },
+  { id: 10, name: "Nghệ An" },
 ];
 
+const errorMessage = (error, fallback) =>
+  error.response?.data?.message || fallback;
+
 export const usePostStore = create((set, get) => ({
-  posts: [], // Lưu danh sách bài đăng
-  post: null, // A single post
+  posts: [],
+  post: null,
   provinces: [],
-  isCreating: false, // Trạng thái đang tạo bài viết
+  isCreating: false,
   createPostError: null,
   createPostSuccess: false,
-  errorMessages: [], // Lưu danh sách lỗi
+  errorMessages: [],
   approvedPosts: [],
   pendingPosts: [],
-  categories: [], // Danh sách các category
-  isLoading: false, // Trạng thái đang tải
-  loading: false, // Trạng thái loading
-  error: null, // Lưu thông báo lỗi nếu có
+  categories: [],
+  isLoading: false,
+  loading: false,
+  error: null,
+  pagination: null,
+  filters: {},
 
-  // Hàm tạo bài đăng (mock)
-  createPost: async (formData) => {
+  // Tạo bài đăng qua API thật: POST /api/post/posts
+  createPost: async (postData) => {
+    set({ isCreating: true, errorMessages: [], createPostError: null });
     try {
-      set({ isCreating: true, errorMessages: [] });
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      const newPost = {
-        _id: Date.now().toString(),
-        title: formData.get('title') || 'Mock Title',
-        description: formData.get('description') || 'Mock Description',
-        category: formData.get('category') || 'Mock Category',
-        price: formData.get('price') || 0,
-        images: ['https://via.placeholder.com/150'],
-        isApproved: false,
+      const payload = {
+        title: postData.title,
+        description: postData.description,
+        category: Number(postData.category),
+        listingType: postData.listingType || "SELL",
+        price:
+          postData.listingType === "GIVE" ? 0 : Number(postData.price) || 0,
+        location: postData.location,
+        contact: postData.contact,
+        images: Array.isArray(postData.images) ? postData.images : [],
+        condition: postData.condition || "GOOD",
+        customFields: postData.customFields || {},
       };
+      const res = await axiosInstance.post("/post/posts", payload);
       set((state) => ({
-        posts: [newPost, ...state.posts], // Thêm bài viết mới vào danh sách
+        posts: [res.data.post, ...state.posts],
         createPostSuccess: true,
+        isCreating: false,
       }));
-      set({ isCreating: false });
       toast.success("Bài đăng đã được tạo thành công!");
-      return newPost; // Trả về bài viết mới tạo
+      return res.data.post;
     } catch (error) {
+      const msg = errorMessage(error, "Lỗi khi tạo bài đăng");
       set({
         isCreating: false,
         createPostSuccess: false,
-        errorMessages: ["Lỗi khi tạo bài đăng"],
+        createPostError: msg,
+        errorMessages: [msg],
       });
-      toast.error("Đã xảy ra lỗi khi tạo bài đăng");
+      toast.error(msg);
       return false;
-    } finally {
-      set({ isCreating: false });
     }
   },
 
-  // Reset createPostSuccess sau khi thông báo đã được xử lý
   resetCreatePostSuccess: () => set({ createPostSuccess: false }),
-  // Lấy bài viết theo ID (mock)
+
+  // Lấy bài viết theo ID: GET /api/post/:id (server tăng view)
   getPostById: async (id) => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const foundPost = mockPosts.find(p => p._id === id);
-      set({ post: foundPost || null });
+      const res = await axiosInstance.get(`/post/${id}`);
+      set({ post: res.data.data, isLoading: false });
+      return res.data.data;
     } catch (error) {
-      set({ error: "Error loading post", post: null });
-    } finally {
-      set({ isLoading: false });
+      set({
+        error: errorMessage(error, "Error loading post"),
+        post: null,
+        isLoading: false,
+      });
+      return null;
     }
   },
+
   getPostByIdwithoutUser: async (id) => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const foundPost = mockPosts.find(p => p._id === id);
-      set({ post: foundPost || null });
+      const res = await axiosInstance.get(`/post/${id}/public`);
+      set({ post: res.data.data, isLoading: false });
+      return res.data.data;
     } catch (error) {
-      set({ error: "Error loading post", post: null });
-    } finally {
-      set({ isLoading: false });
+      set({
+        error: errorMessage(error, "Error loading post"),
+        post: null,
+        isLoading: false,
+      });
+      return null;
     }
   },
-  // Hàm lấy danh mục từ mock data
+
+  // Danh mục là dữ liệu tham chiếu tĩnh (xem CATEGORIES ở đầu file)
   fetchCategories: async () => {
-    set({ loading: true, error: null });
+    set({ categories: CATEGORIES, loading: false, error: null });
+  },
+
+  // Danh sách bài đăng từ API thật, filter/search/sort/phân trang phía server:
+  // GET /api/post/allProducts?q=&category=&listingType=&condition=&location=&sort=&page=&limit=
+  fetchPosts: async (params = {}) => {
+    set({ isLoading: true, error: null, filters: params });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ categories: mockCategories, loading: false });
+      const res = await axiosInstance.get("/post/allProducts", { params });
+      set({
+        posts: res.data.data || [],
+        pagination: res.data.pagination || null,
+        isLoading: false,
+      });
+      return res.data;
     } catch (error) {
-      set({ error: "Lỗi khi lấy danh mục", loading: false });
+      set({
+        error: errorMessage(error, "Có lỗi xảy ra khi tải bài đăng"),
+        isLoading: false,
+      });
+      return null;
     }
   },
-  // Phương thức để fetch bài đăng (mock)
-  fetchPosts: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ posts: mockPosts });
-    } catch (error) {
-      set({ error: "Có lỗi xảy ra khi tải bài đăng" });
-    } finally {
-      set({ isLoading: false });
-    }
+
+  fetchPostSearch: async (params = {}) => {
+    return get().fetchPosts(params);
   },
-  fetchPostSearch: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ posts: mockPosts });
-    } catch (error) {
-      set({ error: "Có lỗi xảy ra khi tải bài đăng" });
-    } finally {
-      set({ isLoading: false });
-    }
-  },
-  // Delete post (mock)
+
+  // Xoá bài đăng: DELETE /api/post/:id (server kiểm tra chủ sở hữu)
   deletePost: async (postId) => {
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await axiosInstance.delete(`/post/${postId}`);
       set((state) => ({
         posts: state.posts.filter((post) => post._id !== postId),
       }));
       toast.success("Bài đăng đã được xóa!");
     } catch (error) {
-      toast.error("Lỗi khi xóa bài đăng");
+      toast.error(errorMessage(error, "Lỗi khi xóa bài đăng"));
       throw error;
     }
   },
-  fetchPendingPosts: async () => {
-    set({ isLoading: true });
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ pendingPosts: mockPosts.filter(p => !p.isApproved), isLoading: false });
-    } catch (error) {
-      console.error("Error fetching pending posts:", error);
-    } finally {
-      set({ isLoading: false });
-    }
-  },
-  // Hàm fetch bài viết đã duyệt (mock)
-  fetchApprovedPosts: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ approvedPosts: mockPosts.filter(p => p.isApproved), isLoading: false });
-    } catch (error) {
-      set({ error: "Error fetching approved posts", isLoading: false });
-    }
-  },
-  toggleApproval: async (postId, currentStatus) => {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set((state) => ({
-        posts: state.posts.map((post) =>
-          post._id === postId ? { ...post, isApproved: !currentStatus } : post
-        ),
-      }));
-      toast.success("Trạng thái đã được cập nhật!");
-    } catch (error) {
-      console.error("Error updating post approval status:", error);
-    }
-  },
-  // Hàm lấy dữ liệu tỉnh thành từ mock data
-  fetchProvinces: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ provinces: mockProvinces, isLoading: false });
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
 
-  // Hàm lấy tên tỉnh thành theo ID
-  getProvinceNameById: (id) => {
-    return (
-      get().provinces.find((p) => p.id === id)?.name || "Không có địa điểm"
-    );
-  },
-  // Hàm báo cáo bài viết (mock)
-  reportPost: async (postId, userId) => {
-    set({ isLoading: true, error: null });
-
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ isLoading: false });
-      toast.success("Báo cáo thành công!");
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: "Có lỗi xảy ra khi báo cáo.",
-      });
-      toast.error("Có lỗi xảy ra khi báo cáo.");
-    }
-  },
-
-  // Action to update the post (mock)
+  // Cập nhật bài đăng: PUT /api/post/:id (server kiểm tra chủ sở hữu)
   updatePost: async (updatedPost) => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      const res = await axiosInstance.put(
+        `/post/${updatedPost._id}`,
+        updatedPost
+      );
       set((state) => ({
         posts: state.posts.map((post) =>
-          post._id === updatedPost._id ? updatedPost : post
+          post._id === updatedPost._id ? res.data.data : post
         ),
-        post: updatedPost,
+        post: res.data.data,
         isLoading: false,
       }));
       toast.success("Bài viết đã được cập nhật thành công!");
+      return res.data.data;
     } catch (error) {
-      set({ error: error.message, isLoading: false });
-      toast.error("Có lỗi xảy ra khi cập nhật bài viết.");
+      const msg = errorMessage(error, "Có lỗi xảy ra khi cập nhật bài viết.");
+      set({ error: msg, isLoading: false });
+      toast.error(msg);
+      return null;
     }
   },
-  fetchPostSearch: async () => {
-    set({ isLoading: true, error: null }); // Bắt đầu tải, đặt error về null
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ posts: mockPosts });
-    } catch (error) {
-      console.error("Error:", error);
-      set({ error: "Có lỗi xảy ra khi tải bài đăng" }); // Lưu lỗi
-    } finally {
-      set({ isLoading: false }); // Kết thúc quá trình tải
-    }
-  },
-  // Delete post (mock)
-  deletePost: async (postId) => {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set((state) => ({
-        posts: state.posts.filter((post) => post._id !== postId),
-      }));
-      toast.success("Bài đăng đã được xóa!");
-    } catch (error) {
-      console.error("Error deleting post:", error);
-      throw error;
-    }
-  },
+
+  // Bài chờ duyệt / đã duyệt theo moderationStatus ở server
   fetchPendingPosts: async () => {
     set({ isLoading: true });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ pendingPosts: mockPosts.filter(p => !p.isApproved), isLoading: false });
+      const res = await axiosInstance.get("/post/allProducts", {
+        params: { moderationStatus: "pending", limit: 100 },
+      });
+      set({ pendingPosts: res.data.data || [], isLoading: false });
     } catch (error) {
       console.error("Error fetching pending posts:", error);
-    } finally {
       set({ isLoading: false });
     }
   },
-  // Hàm fetch bài viết đã duyệt (mock)
+
   fetchApprovedPosts: async () => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ approvedPosts: mockPosts.filter(p => p.isApproved), isLoading: false });
-    } catch (error) {
-      console.error("Error fetching approved posts:", error);
-      set({ error: "Error fetching approved posts", isLoading: false });
-    }
-  },
-  toggleApproval: async (postId, currentStatus) => {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set((state) => ({
-        posts: state.posts.map((post) =>
-          post._id === postId ? { ...post, isApproved: !currentStatus } : post
-        ),
-      }));
-      toast.success("Trạng thái đã được cập nhật!");
-    } catch (error) {
-      console.error("Error updating post approval status:", error);
-    }
-  },
-  // Hàm lấy dữ liệu tỉnh thành từ mock data
-  fetchProvinces: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ provinces: mockProvinces, isLoading: false });
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  // Hàm lấy tên tỉnh thành theo ID
-  getProvinceNameById: (id) => {
-    return (
-      get().provinces.find((p) => p.id === id)?.name || "Không có địa điểm"
-    );
-  },
-  // Hàm báo cáo bài viết (mock)
-  reportPost: async (postId, userId) => {
-    set({ isLoading: true, error: null });
-
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set({ isLoading: false });
-      toast.success("Báo cáo thành công!");
+      const res = await axiosInstance.get("/post/allProducts", {
+        params: { moderationStatus: "approved", limit: 100 },
+      });
+      set({ approvedPosts: res.data.data || [], isLoading: false });
     } catch (error) {
       set({
+        error: errorMessage(error, "Error fetching approved posts"),
         isLoading: false,
-        error: "Có lỗi xảy ra khi báo cáo.",
       });
-      toast.error("Có lỗi xảy ra khi báo cáo.");
     }
   },
 
-  // Action to update the post (mock)
-  updatePost: async (updatedPost) => {
+  // Tỉnh/thành là dữ liệu tham chiếu tĩnh
+  fetchProvinces: async () => {
+    set({ provinces: PROVINCES, isLoading: false, error: null });
+  },
+
+  getProvinceNameById: (id) => {
+    return (
+      get().provinces.find((p) => p.id === Number(id))?.name ||
+      "Không có địa điểm"
+    );
+  },
+
+  // Báo cáo bài viết: POST /api/post/report/:postId
+  reportPost: async (postId, userId) => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      set((state) => ({
-        posts: state.posts.map((post) =>
-          post._id === updatedPost._id ? updatedPost : post
-        ),
-        post: updatedPost,
-        isLoading: false,
-      }));
-      toast.success("Bài viết đã được cập nhật thành công!");
+      await axiosInstance.post(`/post/report/${postId}`, { userId });
+      set({ isLoading: false });
+      toast.success("Báo cáo thành công!");
+      return true;
     } catch (error) {
-      set({ error: error.message, isLoading: false });
-      toast.error("Có lỗi xảy ra khi cập nhật bài viết.");
+      const msg = errorMessage(error, "Có lỗi xảy ra khi báo cáo.");
+      set({ isLoading: false, error: msg });
+      toast.error(msg);
+      return false;
     }
   },
 }));

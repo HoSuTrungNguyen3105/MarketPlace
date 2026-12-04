@@ -1,6 +1,11 @@
 import { Link } from "react-router-dom";
 import "./Detail.css";
 import { useUserStore } from "../../store/useUserStore";
+import {
+  conditionLabel,
+  listingTypeLabel,
+  priceLabel,
+} from "../../lib/listing";
 import { useEffect, useState } from "react";
 
 const Post = ({ data, currentUserId }) => {
@@ -97,6 +102,20 @@ const Post = ({ data, currentUserId }) => {
 
       {/* Tiêu đề và danh mục */}
       <div className="flex flex-col">
+        <div className="flex items-center gap-2 mb-2">
+          {/* Badge loại tin ReUseHub — dùng màu primary sẵn có của site */}
+          <span
+            className="text-xs font-semibold text-white px-2 py-1 rounded"
+            style={{ backgroundColor: "#007bff" }}
+          >
+            {listingTypeLabel(data.listingType)}
+          </span>
+          {data.condition && (
+            <span className="text-xs text-gray-600 border border-gray-300 px-2 py-1 rounded">
+              {conditionLabel(data.condition)}
+            </span>
+          )}
+        </div>
         <h2 className="text-lg font-semibold text-gray-800 truncate mb-2">
           {data.title}
         </h2>
@@ -126,9 +145,10 @@ const Post = ({ data, currentUserId }) => {
             }
           })()}
         </p>
-        <p className="text-red-500 font-bold text-xl mb-3">
-          {data.price.toLocaleString()} VND
-        </p>
+        <p className="text-red-500 font-bold text-xl mb-3">{priceLabel(data)}</p>
+        {data.location && (
+          <p className="text-xs text-gray-500 mb-1">📍 {data.location}</p>
+        )}
         <p className="text-xs text-gray-500">{formatTimeAgo(data.createdAt)}</p>
       </div>
 

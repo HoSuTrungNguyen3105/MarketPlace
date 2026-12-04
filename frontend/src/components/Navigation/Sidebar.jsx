@@ -31,6 +31,32 @@ const Sidebar = () => {
             </li>
             <li>
               <Link
+                to="/dashboard"
+                className={`flex items-center p-3 rounded-lg mb-2 transition-all duration-300 ${
+                  currentPath === "/dashboard"
+                    ? "bg-blue-500 text-white font-semibold"
+                    : "text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                <FcDataConfiguration className="mr-3 text-xl" />
+                <span className="text-lg">Dashboard</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/sustainability"
+                className={`flex items-center p-3 rounded-lg mb-2 transition-all duration-300 ${
+                  currentPath === "/sustainability"
+                    ? "bg-blue-500 text-white font-semibold"
+                    : "text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                <FcDataBackup className="mr-3 text-xl" />
+                <span className="text-lg">Tái sử dụng</span>
+              </Link>
+            </li>
+            <li>
+              <Link
                 to="/profile"
                 className={`flex items-center p-3 rounded-lg mb-2 transition-all duration-300 ${
                   currentPath === "/profile"

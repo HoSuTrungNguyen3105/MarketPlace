@@ -12,7 +12,7 @@ const Register = () => {
     <div className="Auth">
       <div className="a-left">
         <div className="Webname">
-          <h1>TL SOSICAL</h1>
+          <h1>ReUseHub</h1>
           <h6>Mạng xã hội tìm đồ bị thất lạc toàn quốc</h6>
         </div>
       </div>

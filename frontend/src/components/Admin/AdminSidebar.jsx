@@ -19,44 +19,17 @@ const SidebarItem = ({ to, icon, label }) => (
 const AdminSidebar = () => {
   const { authUser } = useAuthStore(); // Lấy thông tin người dùng từ store
 
-  // Mục sidebar dành cho admin
+  // Mục sidebar dành cho admin — chỉ link tới các route có thật
   const adminSidebarItems = [
+    { to: "/admin", icon: <FaCogs />, label: "Tổng quan" },
     {
       to: "/admin/posts",
       icon: <FaPhoneSquareAlt />,
       label: "Quản lý Bài đăng",
     },
     { to: "/admin/users", icon: <FaUsers />, label: "Quản lý Người dùng" },
-    {
-      to: "/admin-dashboard/admin-adv",
-      icon: <FaNewspaper />,
-      label: "Quản lý Quảng cáo",
-    },
-    {
-      to: "/admin-dashboard/admin-report",
-      icon: <FaCogs />,
-      label: "Thống kê",
-    },
-    {
-      to: "/admin-dashboard/admin-message",
-      icon: <MessageCircleCode />,
-      label: "Tin nhắn",
-    },
-    {
-      to: "/admin-dashboard/admin-report-post",
-      icon: <MdReportProblem />,
-      label: "Quản lý Báo cáo",
-    },
-    {
-      to: "/admin-dashboard/admin-all-chat",
-      icon: <MessageCircleMore />,
-      label: "Quản lý tin nhắn",
-    },
-    {
-      to: "/admin-dashboard/admin-setting",
-      icon: <Settings />,
-      label: "Cài đặt",
-    },
+    { to: "/admin/reports", icon: <MdReportProblem />, label: "Quản lý Báo cáo" },
+    { to: "/", icon: <FaNewspaper />, label: "Về trang chính" },
   ];
 
   // Mục sidebar dành cho seller

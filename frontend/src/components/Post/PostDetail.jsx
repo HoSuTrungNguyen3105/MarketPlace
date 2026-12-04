@@ -21,6 +21,15 @@ import "./Detail.css";
 import { useMessageStore } from "../../store/useMessageStore";
 import { useUserStore } from "../../store/useUserStore";
 import useBookmarkStore from "../../store/useBookmarkStore";
+import ExchangePanel from "./ExchangePanel";
+import ReportButton from "./ReportButton";
+import AiMatches from "./AiMatches";
+import {
+  conditionLabel,
+  listingTypeLabel,
+  priceLabel,
+  statusLabel,
+} from "../../lib/listing";
 
 const PostDetail = () => {
   const { id } = useParams();
@@ -222,9 +231,20 @@ const PostDetail = () => {
 
         {/* Product Info */}
         <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span
+              className="text-xs font-semibold text-white px-2 py-1 rounded"
+              style={{ backgroundColor: "#007bff" }}
+            >
+              {listingTypeLabel(post.listingType)}
+            </span>
+            <span className="text-xs text-gray-600 border border-gray-300 px-2 py-1 rounded">
+              {statusLabel(post.status)}
+            </span>
+          </div>
           <h1 className="text-2xl font-bold mb-4">{post.title}</h1>
           <div className="text-2xl font-bold text-red-500 mb-6">
-            {post.price.toLocaleString()} đ
+            {priceLabel(post)}
           </div>
           {/* New sections */}
           <div className="flex items-center gap-4 mb-4">
@@ -240,7 +260,7 @@ const PostDetail = () => {
           <div className="space-y-4 mb-6">
             <div className="flex items-center gap-2">
               <MapPin className="w-5 h-5 text-gray-500" />
-              <span>{post.location.address}</span>
+              <span>{post.location || "Chưa cập nhật địa điểm"}</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock1 className="w-5 h-5 text-gray-500" />
@@ -250,7 +270,7 @@ const PostDetail = () => {
           <div className="flex items-center gap-2">
             <Tag className="w-5 h-5 text-gray-500" />
             <span>
-              Tình trạng: {post.condition === "new" ? "Mới" : "Đã sử dụng"}
+              Tình trạng: {conditionLabel(post.condition)}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -259,9 +279,7 @@ const PostDetail = () => {
           </div>
           <div className="flex items-center gap-2">
             <Package className="w-5 h-5 text-gray-500" />
-            <span>
-              Còn : {post.stock > 0 ? `${post.stock} sản phẩm` : "Hết hàng"}
-            </span>
+            <span>Trạng thái tin: {statusLabel(post.status)}</span>
           </div>
           {post.isPromoted && (
             <div className="flex items-center gap-2 text-yellow-500">
@@ -336,6 +354,11 @@ const PostDetail = () => {
                 : "Bị từ chối"}
             </div>
           </div>
+          {!isAuthUserPost && (
+            <div className="mb-6">
+              <ReportButton postId={post._id} />
+            </div>
+          )}
           {post.reports && post.reports.length > 0 && (
             <div className="mb-6">
               <h3 className="font-semibold mb-2">Báo cáo:</h3>
@@ -344,6 +367,9 @@ const PostDetail = () => {
               </div>
             </div>
           )}
+          {/* Yêu cầu GIVE / SWAP (Phase 4) */}
+          <ExchangePanel post={post} />
+          <AiMatches post={post} />
           {/* Seller Info */}
           <div className="flex items-center gap-4 mb-6">
             <img

@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import "./Profile.css";
 import { useUserStore } from "../../store/useUserStore.js";
+import Reputation from "./Reputation";
 
 const UProfile = () => {
   const { userId } = useParams();
@@ -55,10 +56,7 @@ const UProfile = () => {
               <p className="text-sm text-gray-600">
                 Điện thoại: {userData?.phone || "Không khả dụng"}
               </p>
-              <div className="flex items-center gap-2">
-                <span className="text-yellow-500 text-xl">&#9733; 4.7</span>
-                <span className="text-sm text-gray-500">(115 đánh giá)</span>
-              </div>
+              <Reputation userId={userId} showList={false} />
             </div>
 
             <div className="flex gap-4">
@@ -86,6 +84,10 @@ const UProfile = () => {
           <p>Người theo dõi: {userData?.followers?.length}</p>
           <p>Đang theo dõi: {userData?.following?.length}</p>
           <p>Số sản phẩm đã bán: {userData?.soldItems}</p>
+          <div className="mt-4">
+            <h3 className="font-semibold mb-1">Đánh giá từ cộng đồng</h3>
+            <Reputation userId={userId} />
+          </div>
           <p>Số sản phẩm đang hoạt động: {userData?.activeListings}</p>
           <p>Tỉ lệ phản hồi: {userData?.responseRate}%</p>
           <p>

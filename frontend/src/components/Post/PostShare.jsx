@@ -4,6 +4,8 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { useLocation, useNavigate } from "react-router-dom";
 import ProductDetails from "./ProductDetails";
 import { motion } from "framer-motion";
+import { axiosInstance } from "../../lib/axios";
+import toast from "react-hot-toast";
 
 const PostShare = ({ onPostCreateSuccess }) => {
   const { authUser } = useAuthStore();
@@ -17,6 +19,44 @@ const PostShare = ({ onPostCreateSuccess }) => {
   } = usePostStore();
   const navigate = useNavigate();
   const fileInputRef = useRef();
+  const [aiSuggestion, setAiSuggestion] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  // AI gợi ý nội dung từ thông tin đã nhập (+ ảnh đầu tiên nếu có).
+  // Kết quả chỉ là GỢI Ý — người dùng bấm "Dùng gợi ý này" mới áp dụng.
+  const handleAiSuggest = async () => {
+    setAiLoading(true);
+    try {
+      const categoryName = categories.find(
+        (c) => c.id === Number(formData.category)
+      )?.name;
+      const res = await axiosInstance.post("/ai/describe", {
+        title: formData.title,
+        categoryName,
+        condition: formData.condition,
+        listingType: formData.listingType,
+        image: formData.images?.[0],
+      });
+      setAiSuggestion(res.data.suggestion);
+    } catch (err) {
+      // 503 = AI chưa cấu hình ở server — hiển thị đúng thông điệp đó
+      toast.error(err.response?.data?.message || "AI gợi ý thất bại.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const applyAiSuggestion = () => {
+    if (!aiSuggestion) return;
+    setFormData((prev) => ({
+      ...prev,
+      title: aiSuggestion.title || prev.title,
+      description: aiSuggestion.description || prev.description,
+      condition: aiSuggestion.condition || prev.condition,
+    }));
+    setAiSuggestion(null);
+    toast.success("Đã áp dụng gợi ý AI. Hãy kiểm tra lại trước khi đăng.");
+  };
   const selectedCategory = location.state?.category || {};
   const [error, setError] = useState(null);
   const [customFields, setCustomFields] = useState({});
@@ -31,7 +71,8 @@ const PostShare = ({ onPostCreateSuccess }) => {
     stock: "",
     price: "",
     category: selectedCategory.id || "",
-    condition: "used",
+    listingType: "SELL",
+    condition: "GOOD",
     customFields: {},
   });
 
@@ -106,7 +147,8 @@ const PostShare = ({ onPostCreateSuccess }) => {
           price: "",
           stock: "",
           category: "",
-          condition: "used",
+          listingType: "SELL",
+          condition: "GOOD",
           customFields: {},
         });
         setCustomFields({});
@@ -166,22 +208,88 @@ const PostShare = ({ onPostCreateSuccess }) => {
             placeholder="Viết mô tả..."
             required
           />
+          <button
+            type="button"
+            onClick={handleAiSuggest}
+            disabled={aiLoading}
+            className="text-sm border border-gray-300 text-gray-700 px-3 py-2 rounded bg-white hover:bg-gray-50"
+          >
+            {aiLoading ? "AI đang gợi ý..." : "✨ AI gợi ý mô tả"}
+          </button>
+          {aiSuggestion && (
+            <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
+              <p className="text-sm font-semibold text-gray-700 mb-1">
+                Gợi ý từ AI (hãy kiểm tra lại — AI chỉ dựa trên thông tin bạn
+                đã nhập/ảnh đã tải):
+              </p>
+              {aiSuggestion.title && (
+                <p className="text-sm text-gray-600">
+                  <strong>Tiêu đề:</strong> {aiSuggestion.title}
+                </p>
+              )}
+              <p className="text-sm text-gray-600 whitespace-pre-line">
+                {aiSuggestion.description}
+              </p>
+              {aiSuggestion.keywords?.length > 0 && (
+                <p className="text-xs text-gray-500 mt-1">
+                  Từ khoá: {aiSuggestion.keywords.join(", ")}
+                </p>
+              )}
+              <div className="flex gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={applyAiSuggestion}
+                  className="text-white text-sm px-3 py-1.5 rounded"
+                  style={{ backgroundColor: "#007bff" }}
+                >
+                  Dùng gợi ý này
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiSuggestion(null)}
+                  className="border border-gray-300 text-gray-700 text-sm px-3 py-1.5 rounded"
+                >
+                  Bỏ qua
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-4">
-            <label className="block text-sm font-semibold">Giá *</label>
+            <label className="block text-sm font-semibold">Hình thức *</label>
+            <select
+              name="listingType"
+              value={formData.listingType}
+              onChange={handleChange}
+              className="w-full p-4 bg-white bg-opacity-20  rounded-lg shadow-inner focus:ring-2 focus:ring-purple-300 focus:bg-opacity-30 transition-all duration-300"
+            >
+              <option value="SELL">Bán đồ cũ</option>
+              <option value="GIVE">Tặng miễn phí</option>
+              <option value="SWAP">Trao đổi</option>
+            </select>
+          </div>
+          <div className="space-y-4">
+            <label className="block text-sm font-semibold">
+              {formData.listingType === "GIVE"
+                ? "Giá (miễn phí)"
+                : formData.listingType === "SWAP"
+                ? "Giá trị tham khảo (VNĐ)"
+                : "Giá *"}
+            </label>
             <input
               type="number"
               name="price"
-              value={formData.price}
+              value={formData.listingType === "GIVE" ? 0 : formData.price}
               onChange={handleChange}
+              disabled={formData.listingType === "GIVE"}
               className="w-full p-4 bg-white bg-opacity-20  rounded-lg shadow-inner focus:ring-2 focus:ring-purple-300 focus:bg-opacity-30 transition-all duration-300 placeholder-gray-300"
               placeholder="Nhập giá (VNĐ)"
-              required
+              required={formData.listingType === "SELL"}
             />
           </div>
           <div className="space-y-4">
-            <label className="block text-sm font-semibold">Giá *</label>
+            <label className="block text-sm font-semibold">Số lượng</label>
             <input
               type="number"
               name="stock"
@@ -189,7 +297,6 @@ const PostShare = ({ onPostCreateSuccess }) => {
               onChange={handleChange}
               className="w-full p-4 bg-white bg-opacity-20  rounded-lg shadow-inner focus:ring-2 focus:ring-purple-300 focus:bg-opacity-30 transition-all duration-300 placeholder-gray-300"
               placeholder="Nhập số lượng hàng hóa"
-              required
             />
           </div>
           <div className="space-y-4">
@@ -200,8 +307,11 @@ const PostShare = ({ onPostCreateSuccess }) => {
               onChange={handleChange}
               className="w-full p-4 bg-white bg-opacity-20  rounded-lg shadow-inner focus:ring-2 focus:ring-purple-300 focus:bg-opacity-30 transition-all duration-300"
             >
-              <option value="used">Đã qua sử dụng</option>
-              <option value="new">Mới</option>
+              <option value="NEW">Mới</option>
+              <option value="LIKE_NEW">Như mới</option>
+              <option value="GOOD">Tốt</option>
+              <option value="FAIR">Khá</option>
+              <option value="NEEDS_REPAIR">Cần sửa chữa</option>
             </select>
           </div>
         </div>

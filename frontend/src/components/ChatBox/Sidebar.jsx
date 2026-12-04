@@ -106,7 +106,20 @@ const Sidebar = () => {
               {/* Ẩn khi sidebar bị thu nhỏ */}
               <div className="hidden lg:block text-left min-w-0">
                 <div className="font-medium truncate">{contact.username}</div>
+                {contact.latestMessage && (
+                  <div className="text-xs text-gray-500 truncate">
+                    {contact.latestMessage}
+                  </div>
+                )}
               </div>
+              {contact.unreadCount > 0 && (
+                <span
+                  className="ml-auto text-white text-xs font-semibold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: "#007bff" }}
+                >
+                  {contact.unreadCount}
+                </span>
+              )}
             </button>
           ))
         ) : (
