@@ -18,6 +18,8 @@ import UserEditScreen from './screens/UserEditScreen';
 import ProductListScreen from './screens/ProductListScreen';
 import ProductEditScreen from './screens/ProductEditScreen';
 import OrderListScreen from './screens/OrderListScreen';
+import CreatePostScreen from './screens/CreatePostScreen';
+import PostsScreen from './screens/PostsScreen';
 import UserDashboard from './components/Dashboard/UserDashboard';
 import SustainabilityDashboard from './components/Dashboard/SustainabilityDashboard';
 import AdminDashboard from './components/Admin/AdminDashboard'
@@ -72,7 +74,9 @@ const App = () => {
 						exact
 					/>
 					<Route path="/admin" component={AdminDashboard} exact />
-					<Route path="/admin-dashboard" component={AdminConsole} exact />
+					<Route path="/admin-dashboard" component={AdminConsole} />
+					<Route path="/create-post" component={CreatePostScreen} exact />
+					<Route path="/posts" component={PostsScreen} exact />
 					<Route
 						path="/search/:keyword"
 						component={HomeScreen}

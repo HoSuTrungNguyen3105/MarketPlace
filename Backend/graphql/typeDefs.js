@@ -170,10 +170,61 @@ const typeDefs = `#graphql
   type ListingPost {
     _id: ID!
     title: String!
+    description: String
     listingType: String
     price: Float
     status: String
     category: Int
+    condition: String
+    images: [String!]
+    location: String
+    moderationStatus: String
+    isAvailable: Boolean
+    views: Int
+    reportsCount: Int
+    ownerId: ID
+    ownerName: String
+    createdAt: String
+    updatedAt: String
+  }
+
+  input PostInput {
+    title: String!
+    description: String!
+    category: Int!
+    listingType: String
+    price: Float
+    condition: String
+    images: [String!]
+    location: String
+    contact: String
+  }
+
+  input PostUpdateInput {
+    title: String
+    description: String
+    category: Int
+    listingType: String
+    price: Float
+    condition: String
+    images: [String!]
+    location: String
+    contact: String
+  }
+
+  type ExchangeRequest {
+    _id: ID!
+    type: String
+    status: String
+    message: String
+    senderId: ID
+    senderName: String
+    receiverId: ID
+    receiverName: String
+    postId: ID
+    postTitle: String
+    offeredPostId: ID
+    offeredPostTitle: String
     createdAt: String
   }
 
@@ -350,6 +401,21 @@ const typeDefs = `#graphql
     myBookmarks: [Bookmark!]!
     adminStats: AdminStats!
     sustainabilityStats: SustainabilityStats!
+    browsePosts(
+      keyword: String
+      category: Int
+      listingType: String
+      limit: Int
+    ): [ListingPost!]!
+    adminPosts(
+      keyword: String
+      status: String
+      moderationStatus: String
+      listingType: String
+      limit: Int
+    ): [ListingPost!]!
+    postById(id: ID!): ListingPost
+    exchangeRequests(scope: String, status: String): [ExchangeRequest!]!
   }
 
   type Mutation {
@@ -363,6 +429,18 @@ const typeDefs = `#graphql
     updateProfile(input: UpdateProfileInput!): AuthPayload!
     updateUser(id: ID!, input: UpdateUserInput!): User!
     deleteUser(id: ID!): Response!
+
+    createPost(input: PostInput!): ListingPost!
+    updatePost(id: ID!, input: PostUpdateInput!): ListingPost!
+    deletePost(id: ID!): Response!
+    moderatePost(id: ID!, action: String!): ListingPost!
+    clearPostReports(id: ID!): ListingPost!
+    createExchangeRequest(
+      postId: ID!
+      offeredPostId: ID
+      message: String
+    ): ExchangeRequest!
+    respondExchangeRequest(id: ID!, action: String!): ExchangeRequest!
 
     createProduct(input: ProductInput!): Product!
     updateProduct(id: ID!, input: UpdateProductInput!): Product!
