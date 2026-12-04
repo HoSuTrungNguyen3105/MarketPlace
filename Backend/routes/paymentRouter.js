@@ -3,7 +3,7 @@ import express from 'express';
 import {
   getPaymentOrder,
   postPayment,
-} from '../controllers/paymentController.js';
+} from '../Controllers/PaymentController.js';
 
 const paymentRouter = express.Router();
 

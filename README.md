@@ -179,6 +179,108 @@ Base URL: `http://localhost:5000/api`. Authentication is a JWT stored in an
 
 There is no Swagger/OpenAPI UI at the moment.
 
+## GraphQL API (Apollo) — Marketplace Web App
+
+The web app served by `Backend/server.js` (the app started by the root
+`npm run dev` / `npm run server` scripts) exposes a **GraphQL API built with
+Apollo Server 4** instead of the legacy `express-graphql` setup. The REST
+endpoints above belong to the `Backend/index.js` service; the GraphQL layer
+below is a separate surface over the same MongoDB database.
+
+- **Endpoint:** `POST http://localhost:5000/graphql`
+- **Auth:** JWT — send `Authorization: Bearer <token>` (token returned by the
+  `login` / `register` mutations). Admin-only operations check the `isAdmin`
+  role server-side; the frontend role flag is never trusted.
+- **Backend layout:** `Backend/graphql/typeDefs.js` (schema),
+  `Backend/graphql/resolvers.js` (thin resolvers that only guard + delegate),
+  `Backend/graphql/loaders.js` (per-request DataLoaders for user / category /
+  brand / product relations, avoiding N+1), and `Backend/services/*`
+  (business logic: products, users, categories, applications, cart, orders,
+  reviews, dashboard).
+- **Frontend:** Apollo Client 3 (`frontend/src/lib/apollo.js`, endpoint from
+  `REACT_APP_GRAPHQL_URL`, default `http://localhost:5000/graphql`) with
+  operations in `frontend/src/graphql/queries.js` / `mutations.js`. Redux
+  actions were re-implemented on top of Apollo Client; screens and reducers
+  are unchanged. **Zustand** (`frontend/src/stores/`) manages client/UI state
+  only — `authStore`, `cartStore`, `uiStore` — while server data stays in
+  Apollo Client. Cart contents are also persisted server-side (MongoDB
+  `Cart` collection) for logged-in users.
+- **Products have no price field** in this app (items are listed for
+  borrowing/claiming), so cart/order totals are not computed from prices;
+  orders snapshot the product name/image at checkout time.
+- **Hardening:** query depth limited to 12 (`graphql-depth-limit`),
+  pagination is clamped (limit ≤ 100), input validation in the services,
+  unified error codes (`UNAUTHENTICATED`, `FORBIDDEN`, `BAD_USER_INPUT`,
+  `NOT_FOUND`), and in production introspection/playground are disabled and
+  internal error details are hidden.
+
+Example query — paginated product list with relations resolved via DataLoader:
+
+```graphql
+query {
+  products(page: 1, limit: 10) {
+    total
+    pages
+    items {
+      _id
+      name
+      image
+      rating
+      numReviews
+      category { _id name }
+      user { _id name }
+    }
+  }
+}
+```
+
+Example mutation — login, then add to cart and check out:
+
+```graphql
+mutation {
+  login(email: "alice@example.com", password: "secret123") {
+    _id
+    name
+    isAdmin
+    token
+  }
+}
+
+mutation {
+  addToCart(productId: "<product id>", qty: 2) {
+    items { product { _id name } qty }
+  }
+}
+
+mutation {
+  createOrder {
+    _id
+    status
+    items { qty name image }
+  }
+}
+```
+
+Main operations: `products`, `product`, `searchProducts`,
+`productsByCategory`, `categories`, `subCategories`, `brands`, `me`, `users`,
+`myApplications`, `myCart`, `myOrders`, `orderById`, `orders`,
+`productReviews`, `dashboardStats` (admin); mutations `register`, `login`,
+`updateProfile`, product/category/subcategory CRUD, `createApplication`,
+`addToCart` / `updateCartItem` / `removeFromCart` / `clearCart`,
+`createOrder`, `updateOrderStatus`, `createReview`, `updateReview`.
+
+Environment for this app lives in the **root** `.env` (see
+[`.env.example`](.env.example)): `MONGO_URI`, `JWT_SECRET`, `PORT`,
+`NODE_ENV`. The frontend uses `REACT_APP_GRAPHQL_URL` (see
+[`frontend/.env.example`](frontend/.env.example)).
+
+> **Redis is NOT used by the current version.** The previous Redis cache in
+> the old GraphQL resolvers has been disabled and the `ioredis` dependency
+> removed — the backend starts and runs normally with no Redis server.
+> Redis is a *planned* future integration (response caching for product
+> lists/details with invalidation on MongoDB writes, rate limiting, and
+> BullMQ background jobs); see the roadmap below.
+
 ## Testing
 
 ```bash
@@ -192,6 +294,16 @@ duplicate protection and post status transitions), reviews, notifications,
 bookmarks, message read status, reports, and the AI endpoints' behaviour
 when no API key is configured.
 
+GraphQL integration suite for the Apollo layer (boots `Backend/server.js`
+against in-memory MongoDB with no Redis; covers register/login, role
+authorization, product CRUD + search + category filter, Mongo-synced cart,
+order lifecycle and status rules, reviews with rating aggregation, and
+dashboard stats):
+
+```bash
+node Backend/scripts/graphql-apollo-test.js   # 27 checks
+```
+
 Frontend production build: `cd frontend && npm run build`.
 
 ## Features Roadmap
@@ -204,6 +316,9 @@ Frontend production build: `cd frontend && npm run build`.
 - Chat read status, reports workflow, reputation from real reviews
 - AI describe / natural-language search / swap matching / moderation assist
 - End-to-end smoke test suite
+- GraphQL migration of the web app (`Backend/server.js`): Apollo Server 4 +
+  Apollo Client 3 + Zustand client stores, MongoDB-synced cart and orders,
+  DataLoader, depth limiting; Redis cache disabled (planned, see below)
 
 **In Progress**
 - Category management API (categories are currently a validated numeric
@@ -215,6 +330,9 @@ Frontend production build: `cd frontend && npm run build`.
 - Location-based "nearby" discovery using the stored `geoLocation`
 - Email verification enforcement at login
 - OpenAPI/Swagger documentation
+- Redis integration (future only — not implemented yet): cache for product
+  lists/details with invalidation when MongoDB data changes, rate limiting,
+  and BullMQ background jobs for asynchronous tasks
 
 ## Contributing
 

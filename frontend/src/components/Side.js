@@ -3,7 +3,8 @@ import { Accordion, Container, Card, Button } from "react-bootstrap";
 import { Link, useHistory } from "react-router-dom";
 import "./Side.css"
 import MyMap from './map/map';
-import axios from 'axios';
+import client from '../lib/apollo';
+import { CATEGORIES, BRANDS } from '../graphql/queries';
 
 function Side() {
   let history = useHistory();
@@ -23,83 +24,26 @@ function Side() {
   });
 
   useEffect(() => {
-    var data = JSON.stringify({
-      query: `query getCategories {
-        getCategories {
-            _id
-            name
-        }
-    }`,
-      variables: {}
-    });
-    
-    var config = {
-      method: 'post',
-      url: 'http://localhost:5000/graphql',
-      headers: { 
-        'Content-Type': 'application/json'
-      },
-      data : data
-    };
-    
-    axios(config)
-    .then(function (response) {
-      setCategories(response.data.data.getCategories);
-    })
-    .catch(function (error) {
-      console.log(error);
-    });
+    // Trước đây gọi GraphQL thô bằng axios với operation cũ
+    // (getCategories/getProducts) — nay dùng Apollo client với
+    // query categories + brands của backend mới (giữ nguyên giao diện).
+    client
+      .query({ query: CATEGORIES, fetchPolicy: 'network-only' })
+      .then((result) => {
+        setCategories(result.data.categories || []);
+      })
+      .catch((error) => {
+        console.log(error);
+      });
 
-    var data1 = JSON.stringify({
-      query: `
-				{
-					getProducts {
-						_id
-						name
-						user {
-							_id
-							name
-						}
-						image
-						brand {
-							_id
-							name
-						}
-						category {
-							_id
-							name
-						}
-						subcategory {
-							_id
-							name
-						}
-						description
-					}
-				}`,
-      variables: {}
-    });
-    
-    var config1 = {
-      method: 'post',
-      url: 'http://localhost:5000/graphql',
-      headers: { 
-        'Content-Type': 'application/json'
-      },
-      data : data1
-    };
-    
-    axios(config1)
-    .then(function (response) {
-      let myData = [], myBrands = [];
-      myData = response.data.data.getProducts;
-      for(let i=1;i<myData.length;i++) {
-        myBrands.push(myData[i].brand);
-      }
-      setBrands(myBrands);
-    })
-    .catch(function (error) {
-      console.log(error);
-    });
+    client
+      .query({ query: BRANDS, fetchPolicy: 'network-only' })
+      .then((result) => {
+        setBrands(result.data.brands || []);
+      })
+      .catch((error) => {
+        console.log(error);
+      });
 }, [])
 
   const brandButton = brands.map((brand) => <Button className='acc-button' key={brand.name}
