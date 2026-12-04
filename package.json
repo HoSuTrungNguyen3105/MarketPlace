@@ -1,7 +1,7 @@
 {
-	"name": "lostnfound",
+	"name": "reusehub",
 	"version": "1.0.0",
-	"description": "Lost and Found application for Codeshastra",
+	"description": "ReUseHub application for Codeshastra",
 	"main": "Backend/server.js",
 	"type": "module",
 	"scripts": {

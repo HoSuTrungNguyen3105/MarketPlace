@@ -19,7 +19,7 @@ import { logout } from '../actions/userActions';
 import Swal from 'sweetalert2';
 import axios from 'axios';
 
-const myAppName = 'LOST N FOUND';
+const myAppName = 'ReUseHub';
 const myDescription = '';
 const myColor = '#343a40';
 
@@ -107,7 +107,7 @@ const Header = () => {
 						<Navbar.Brand
 							style={{ marginLeft: 'auto', marginRight: 'auto' }}
 						>
-							Lost N Found
+							ReUseHub
 						</Navbar.Brand>
 					</LinkContainer>
 					<Navbar.Toggle aria-controls="basic-navbar-nav" />
