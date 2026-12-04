@@ -135,6 +135,18 @@ const Header = () => {
 											Profile
 										</NavDropdown.Item>
 									</LinkContainer>
+									<LinkContainer to="/dashboard">
+										<NavDropdown.Item>
+											Dashboard
+										</NavDropdown.Item>
+									</LinkContainer>
+									{userInfo.isAdmin && (
+										<LinkContainer to="/admin">
+											<NavDropdown.Item>
+												Admin Dashboard
+											</NavDropdown.Item>
+										</LinkContainer>
+									)}
 									<NavDropdown.Item onClick={logoutHandler}>
 										Logout
 									</NavDropdown.Item>

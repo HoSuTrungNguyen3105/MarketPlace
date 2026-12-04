@@ -1,4 +1,5 @@
 import React from "react";
+import "./dashboard.css";
 
 // Widget dùng chung cho các Dashboard (Admin / User / Sustainability).
 // Chỉ dùng màu & phong cách sẵn có của site: primary #007bff (hover #0056b3),

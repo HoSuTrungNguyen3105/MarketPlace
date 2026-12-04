@@ -18,6 +18,9 @@ import UserEditScreen from './screens/UserEditScreen';
 import ProductListScreen from './screens/ProductListScreen';
 import ProductEditScreen from './screens/ProductEditScreen';
 import OrderListScreen from './screens/OrderListScreen';
+import UserDashboard from './components/Dashboard/UserDashboard';
+import SustainabilityDashboard from './components/Dashboard/SustainabilityDashboard';
+import AdminDashboard from './components/Admin/AdminDashboard';
 
 const App = () => {
 	return (
@@ -61,6 +64,13 @@ const App = () => {
 						path="/admin/orderlist"
 						component={OrderListScreen}
 					/>
+					<Route path="/dashboard" component={UserDashboard} exact />
+					<Route
+						path="/sustainability"
+						component={SustainabilityDashboard}
+						exact
+					/>
+					<Route path="/admin" component={AdminDashboard} exact />
 					<Route
 						path="/search/:keyword"
 						component={HomeScreen}

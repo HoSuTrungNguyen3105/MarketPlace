@@ -4,7 +4,8 @@
 //              categories, subCategories, brands, me, users, userById,
 //              myApplications, applications, applicationById,
 //              myCart, myOrders, orderById, orders, productReviews,
-//              dashboardStats
+//              dashboardStats, myStats, myListings, myBookmarks,
+//              adminStats, sustainabilityStats
 //   mutations: register, login, updateProfile, updateUser, deleteUser,
 //              createProduct, updateProduct, deleteProduct,
 //              createCategory, updateCategory, deleteCategory,
@@ -164,6 +165,96 @@ const typeDefs = `#graphql
     msg: String!
   }
 
+  # ---- ReUseHub dashboards (ported from the retired REST /api/stats/*) ----
+
+  type ListingPost {
+    _id: ID!
+    title: String!
+    listingType: String
+    price: Float
+    status: String
+    category: Int
+    createdAt: String
+  }
+
+  type Bookmark {
+    _id: ID!
+    post: ListingPost
+  }
+
+  type MyStats {
+    myListings: Int!
+    activeListings: Int!
+    completedTransactions: Int!
+    pendingRequests: Int!
+    wishlistCount: Int!
+  }
+
+  type ListingDistribution {
+    GIVE: Int!
+    SWAP: Int!
+    SELL: Int!
+  }
+
+  type CategoryCount {
+    category: Int
+    count: Int!
+  }
+
+  type MonthlyCount {
+    month: String!
+    count: Int!
+  }
+
+  type StatsRecentUser {
+    _id: ID!
+    username: String
+    role: String
+    createdAt: String
+  }
+
+  type StatsRecentPost {
+    _id: ID!
+    title: String
+    listingType: String
+    createdAt: String
+  }
+
+  type StatsReportedPost {
+    _id: ID!
+    title: String
+    reportsCount: Int!
+  }
+
+  type RecentActivities {
+    newUsers: [StatsRecentUser!]!
+    newPosts: [StatsRecentPost!]!
+    reports: [StatsReportedPost!]!
+  }
+
+  type AdminStats {
+    totalUsers: Int!
+    totalProducts: Int!
+    availableProducts: Int!
+    completedTransactions: Int!
+    pendingRequests: Int!
+    reportedProducts: Int!
+    listingDistribution: ListingDistribution!
+    popularCategories: [CategoryCount!]!
+    userGrowth: [MonthlyCount!]!
+    productListings: [MonthlyCount!]!
+    recentActivities: RecentActivities!
+  }
+
+  type SustainabilityStats {
+    totalReusedItems: Int!
+    totalGivenItems: Int!
+    totalExchangedItems: Int!
+    totalParticipants: Int!
+    topReusedCategories: [CategoryCount!]!
+    reuseTrend: [MonthlyCount!]!
+  }
+
   input QuestionInput {
     question: String!
     ans: String
@@ -243,6 +334,11 @@ const typeDefs = `#graphql
     orders: [Order!]!
     productReviews(productId: ID!): [Review!]!
     dashboardStats: DashboardStats!
+    myStats: MyStats!
+    myListings(limit: Int): [ListingPost!]!
+    myBookmarks: [Bookmark!]!
+    adminStats: AdminStats!
+    sustainabilityStats: SustainabilityStats!
   }
 
   type Mutation {

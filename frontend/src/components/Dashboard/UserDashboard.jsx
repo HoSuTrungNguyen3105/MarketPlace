@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import { axiosInstance } from "../../lib/axios";
-import { useAuthStore } from "../../store/useAuthStore";
+import { useSelector } from "react-redux";
+import { gql, useQuery } from "@apollo/client";
 import { listingTypeLabel, priceLabel, statusLabel } from "../../lib/listing";
 import {
   EmptyState,
@@ -12,41 +12,74 @@ import {
   StatCard,
 } from "./widgets";
 
-// User Dashboard — số liệu thật từ GET /api/stats/me + bài đăng/wishlist của user
+// User Dashboard — số liệu thật qua GraphQL: myStats + myListings + myBookmarks
+// (trước đây là REST /api/stats/me + /api/post/*, đã chuyển sang GraphQL).
+const DASHBOARD_QUERY = gql`
+  query ReuseHubUserDashboard {
+    myStats {
+      myListings
+      activeListings
+      completedTransactions
+      pendingRequests
+      wishlistCount
+    }
+    myListings(limit: 10) {
+      _id
+      title
+      listingType
+      price
+      status
+      createdAt
+    }
+    myBookmarks {
+      _id
+      post {
+        _id
+        title
+        listingType
+        price
+      }
+    }
+  }
+`;
+
 const UserDashboard = () => {
-  const { authUser } = useAuthStore();
-  const [stats, setStats] = useState(null);
-  const [listings, setListings] = useState([]);
-  const [wishlist, setWishlist] = useState([]);
-  const [error, setError] = useState(null);
+  const { userInfo } = useSelector((state) => state.userLogin);
+  const { data, loading, error } = useQuery(DASHBOARD_QUERY, {
+    skip: !userInfo,
+  });
 
-  useEffect(() => {
-    if (!authUser?._id) return;
-    Promise.all([
-      axiosInstance.get("/stats/me"),
-      axiosInstance.get(`/post/user/${authUser._id}`, {
-        params: { limit: 10 },
-      }),
-      axiosInstance.get("/post/bookmarks"),
-    ])
-      .then(([statsRes, listingsRes, wishlistRes]) => {
-        setStats(statsRes.data.data);
-        setListings(listingsRes.data.data || []);
-        setWishlist(wishlistRes.data.bookmarks || []);
-      })
-      .catch((err) =>
-        setError(err.response?.data?.message || "Không tải được dữ liệu.")
-      );
-  }, [authUser?._id]);
+  if (!userInfo) {
+    return (
+      <div>
+        <h2 className="text-2xl font-bold text-gray-800">Bảng điều khiển</h2>
+        <p className="text-gray-500 text-sm mt-1">
+          Vui lòng đăng nhập để xem hoạt động ReUseHub của bạn.
+        </p>
+        <div className="mt-6">
+          <Link
+            to="/login"
+            className="text-white px-4 py-2 rounded text-sm"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Đăng nhập
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  if (error) return <ErrorState message={error.message} />;
+  if (loading || !data) return <LoadingState />;
 
-  if (error) return <ErrorState message={error} />;
-  if (!stats) return <LoadingState />;
+  const stats = data.myStats;
+  const listings = data.myListings || [];
+  const wishlist = data.myBookmarks || [];
 
   return (
     <div>
       <h2 className="text-2xl font-bold text-gray-800">Bảng điều khiển</h2>
       <p className="text-gray-500 text-sm mt-1">
-        Xin chào {authUser?.username}, đây là hoạt động ReUseHub của bạn.
+        Xin chào {userInfo?.name}, đây là hoạt động ReUseHub của bạn.
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-6">
@@ -136,17 +169,17 @@ const UserDashboard = () => {
         ) : (
           <ul className="space-y-2">
             {wishlist.map((b) =>
-              b.postId ? (
+              b.post ? (
                 <li key={b._id} className="text-sm">
                   <Link
-                    to={`/post/${b.postId._id}`}
+                    to={`/post/${b.post._id}`}
                     className="text-gray-800 font-medium hover:underline"
                   >
-                    {b.postId.title}
+                    {b.post.title}
                   </Link>{" "}
                   <span className="text-gray-500">
-                    · {listingTypeLabel(b.postId.listingType)} ·{" "}
-                    {priceLabel(b.postId)}
+                    · {listingTypeLabel(b.post.listingType)} ·{" "}
+                    {priceLabel(b.post)}
                   </span>
                 </li>
               ) : null
